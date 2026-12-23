@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .env
+
+# Arquivo de contexto local (enunciado colado), não versionado
+desafio
