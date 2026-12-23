@@ -238,7 +238,7 @@ outro componente, `I = Ce / (Ce + Ca)`, `A` = classes que herdam de `typing.Prot
 sobre o total de classes, `D = |A + I - 1|`. `A` conta apenas herança direta de `Protocol`/`ABC`
 (leitura literal da régua), o que está registrado no ADR da métrica.
 
-### v1-coupled — `/home/user/workspace/desafio-arquitetura-era-ia-1/metrics/results/v1-coupled.csv` e `.png`
+### v1-coupled — `metrics/results/v1-coupled.csv` e `.png`
 
 | componente | Ca | Ce | I | A | D |
 |---|---|---|---|---|---|
