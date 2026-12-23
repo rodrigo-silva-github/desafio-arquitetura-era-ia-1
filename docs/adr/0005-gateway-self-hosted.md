@@ -57,7 +57,8 @@ físico que responderam — é a prova que o README usa em cada roteiro.
 ## Evidência
 
 - `docker compose ps` com `gateway` saudável e a aplicação dependendo dele.
-- Todos os cenários de resiliência do MR6 mostrando as tentativas e o destino no registro do provider.
-- A troca de modelo físico sem deploy (MR5): mudar só `gateway/config.yaml` e `docker compose restart
+- Os cenários de resiliência registrados em `docs/evidencias/mr6-fallback-e-governanca.txt`, mostrando as
+  tentativas e o destino que respondeu.
+- A troca de modelo físico sem deploy: mudar só `gateway/config.yaml` e `docker compose restart
   gateway`, com o contêiner da aplicação intacto.
 - `grep -rE "gpt-fake|claude-fake" app/` sem resultado.

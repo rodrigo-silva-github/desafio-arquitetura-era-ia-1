@@ -1,0 +1,407 @@
+### 0. derrubando a stack do checkout de trabalho (para liberar as portas)
+ Container desafio-arquitetura-era-ia-1-edge-1 Stopping 
+ Container desafio-arquitetura-era-ia-1-edge-1 Stopped 
+ Container desafio-arquitetura-era-ia-1-edge-1 Removing 
+ Container desafio-arquitetura-era-ia-1-edge-1 Removed 
+ Container desafio-arquitetura-era-ia-1-app-1 Stopping 
+ Container desafio-arquitetura-era-ia-1-app-1 Stopped 
+ Container desafio-arquitetura-era-ia-1-app-1 Removing 
+ Container desafio-arquitetura-era-ia-1-app-1 Removed 
+ Container desafio-arquitetura-era-ia-1-governanca-chaves-1 Stopping 
+ Container desafio-arquitetura-era-ia-1-governanca-chaves-1 Stopped 
+ Container desafio-arquitetura-era-ia-1-governanca-chaves-1 Removing 
+ Container desafio-arquitetura-era-ia-1-governanca-chaves-1 Removed 
+ Container desafio-arquitetura-era-ia-1-gateway-1 Stopping 
+ Container desafio-arquitetura-era-ia-1-gateway-1 Stopped 
+ Container desafio-arquitetura-era-ia-1-gateway-1 Removing 
+ Container desafio-arquitetura-era-ia-1-gateway-1 Removed 
+ Container desafio-arquitetura-era-ia-1-postgres-1 Stopping 
+ Container desafio-arquitetura-era-ia-1-provider-fake-1 Stopping 
+ Container desafio-arquitetura-era-ia-1-postgres-1 Stopped 
+ Container desafio-arquitetura-era-ia-1-postgres-1 Removing 
+ Container desafio-arquitetura-era-ia-1-postgres-1 Removed 
+ Container desafio-arquitetura-era-ia-1-provider-fake-1 Stopped 
+ Container desafio-arquitetura-era-ia-1-provider-fake-1 Removing 
+ Container desafio-arquitetura-era-ia-1-provider-fake-1 Removed 
+ Network desafio-arquitetura-era-ia-1_default Removing 
+ Network desafio-arquitetura-era-ia-1_default Removed 
+
+### 1. clonando o fork do zero (sem o .env, como o avaliador)
+  commit: 511aeb9 feat(modos-execucao): F2 em trechos, F3 assincrona e orcamento por capacidade (#7)
+  a worktree veio limpa? (git status --short):
+  tags publicadas: v1-coupled v2-decoupled 
+  arquivos no topo: README.md app compose.yaml data docs edge gateway metrics provider-fake tests 
+
+### 2. cp .env.example .env && docker compose up -d --build --wait
+ Image clone-limpo-governanca-chaves Building 
+ Image clone-limpo-provider-fake Building 
+ Image clone-limpo-app Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.44kB done
+#1 DONE 0.0s
+
+#2 [governanca-chaves internal] load build definition from Dockerfile
+#2 transferring dockerfile: 120B 0.0s done
+#2 DONE 0.1s
+
+#3 [provider-fake internal] load build definition from Dockerfile
+#3 transferring dockerfile: 475B 0.0s done
+#3 DONE 0.1s
+
+#4 [app internal] load build definition from Dockerfile
+#4 transferring dockerfile: 264B 0.0s done
+#4 DONE 0.2s
+
+#5 [app internal] load metadata for docker.io/library/python:3.12-slim
+#5 DONE 1.3s
+
+#6 [governanca-chaves internal] load .dockerignore
+#6 transferring context: 2B done
+#6 DONE 0.1s
+
+#7 [provider-fake internal] load .dockerignore
+#7 transferring context: 64B 0.0s done
+#7 DONE 0.1s
+
+#8 [app internal] load .dockerignore
+#8 transferring context: 58B 0.0s done
+#8 DONE 0.1s
+
+#9 [provider-fake internal] load build context
+#9 DONE 0.0s
+
+#10 [governanca-chaves internal] load build context
+#10 transferring context: 4.90kB done
+#10 DONE 0.0s
+
+#11 [app internal] load build context
+#11 transferring context: 22.22kB done
+#11 DONE 0.1s
+
+#12 [governanca-chaves 1/3] FROM docker.io/library/python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+#12 resolve docker.io/library/python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 0.1s done
+#12 DONE 0.2s
+
+#13 [governanca-chaves 2/3] WORKDIR /app
+#13 CACHED
+
+#14 [app 2/6] WORKDIR /srv
+#14 CACHED
+
+#15 [app 3/5] COPY requirements.txt .
+#15 CACHED
+
+#16 [app 4/5] RUN pip install --no-cache-dir -r requirements.txt
+#16 CACHED
+
+#17 [app 5/5] COPY helpdesk ./helpdesk
+#17 ...
+
+#18 [governanca-chaves 3/3] COPY chaves.py ./
+#18 CACHED
+
+#9 [provider-fake internal] load build context
+#9 transferring context: 27.85kB 0.0s done
+#9 DONE 0.1s
+
+#14 [provider-fake 2/6] WORKDIR /srv
+#14 CACHED
+
+#19 [provider-fake 3/6] COPY requirements.txt .
+#19 CACHED
+
+#20 [provider-fake 5/6] COPY app ./app
+#20 CACHED
+
+#21 [provider-fake 4/6] RUN pip install --no-cache-dir -r requirements.txt
+#21 CACHED
+
+#22 [provider-fake 6/6] RUN useradd --uid 10001 --no-create-home fake
+#22 CACHED
+
+#23 [provider-fake] exporting to image
+#23 exporting layers 0.0s done
+#23 exporting manifest sha256:f8daee68e90211466937796c78f9a6a19f072da8d97b4b577dfacfbb2fdcf3a4
+#23 exporting manifest sha256:f8daee68e90211466937796c78f9a6a19f072da8d97b4b577dfacfbb2fdcf3a4 0.2s done
+#23 exporting config sha256:0b2f2e67f3337b1e58138981b08ba6fd106eefd57a19900dbec6d3d19b111519
+#23 ...
+
+#17 [app 5/5] COPY helpdesk ./helpdesk
+#17 DONE 0.4s
+
+#23 [provider-fake] exporting to image
+#23 exporting config sha256:0b2f2e67f3337b1e58138981b08ba6fd106eefd57a19900dbec6d3d19b111519 0.1s done
+#23 exporting attestation manifest sha256:b63efd7cfd4efc355b993c0b211c033887207e8421fa8afdccd6f88b0ab643da
+#23 exporting attestation manifest sha256:b63efd7cfd4efc355b993c0b211c033887207e8421fa8afdccd6f88b0ab643da 0.1s done
+#23 exporting manifest list sha256:f443a8a721ea6d6ae08c08be4fffce41a94092052d0ddc5e87da384115908b69
+#23 exporting manifest list sha256:f443a8a721ea6d6ae08c08be4fffce41a94092052d0ddc5e87da384115908b69 0.1s done
+#23 naming to docker.io/library/clone-limpo-provider-fake:latest
+#23 naming to docker.io/library/clone-limpo-provider-fake:latest 0.0s done
+#23 unpacking to docker.io/library/clone-limpo-provider-fake:latest
+#23 unpacking to docker.io/library/clone-limpo-provider-fake:latest 0.2s done
+#23 ...
+
+#24 [governanca-chaves] exporting to image
+#24 exporting layers 0.0s done
+#24 exporting manifest sha256:0bda1989d8a20b31eaa678cd9e0741c06215c021e6dfe4eeb03c8602b8a1041e 0.1s done
+#24 exporting config sha256:5127bcb991844f4e9b290fa4df4bf08b23a4ecf2871326227f7ca9ded5fcc6fc 0.2s done
+#24 exporting attestation manifest sha256:d919a8a6f7d840878ccadbcd5a31e51653acb19c400c175afa98e2ba3810779e 0.2s done
+#24 exporting manifest list sha256:4090da47bb37da576e15820a3443941d3b11b1aba3e080b4fc345d5d40f38768 0.1s done
+#24 naming to docker.io/library/clone-limpo-governanca-chaves:latest 0.1s done
+#24 unpacking to docker.io/library/clone-limpo-governanca-chaves:latest 0.1s done
+#24 DONE 1.2s
+
+#23 [provider-fake] exporting to image
+#23 DONE 1.3s
+
+#25 [app] exporting to image
+#25 exporting layers 0.8s done
+#25 exporting manifest sha256:c4ffc082b35f0b5c6f1c5efe881bdd75b9899b17117834e835b5233a8631005c
+#25 exporting manifest sha256:c4ffc082b35f0b5c6f1c5efe881bdd75b9899b17117834e835b5233a8631005c 0.2s done
+#25 exporting config sha256:839a74bafa3b12d45d1605b98def9852705fd616d80bdfab865a58380df4b771 0.1s done
+#25 exporting attestation manifest sha256:4baf3646b316edc1cf1491c04f9aba56e4e2032114fe21b9d714e9fb4ed15806 0.1s done
+#25 exporting manifest list sha256:c99737dc1e8068e435b53437d1e674030349e99688aaf975f796ab655c849ed7
+#25 exporting manifest list sha256:c99737dc1e8068e435b53437d1e674030349e99688aaf975f796ab655c849ed7 0.0s done
+#25 naming to docker.io/library/clone-limpo-app:latest 0.0s done
+#25 unpacking to docker.io/library/clone-limpo-app:latest
+#25 unpacking to docker.io/library/clone-limpo-app:latest 0.3s done
+#25 DONE 1.8s
+
+#26 [governanca-chaves] resolving provenance for metadata file
+#26 DONE 0.1s
+
+#27 [provider-fake] resolving provenance for metadata file
+#27 DONE 0.2s
+
+#28 [app] resolving provenance for metadata file
+#28 DONE 0.0s
+ Image clone-limpo-provider-fake Built 
+ Image clone-limpo-governanca-chaves Built 
+ Image clone-limpo-app Built 
+ Network clone-limpo_default Creating 
+ Network clone-limpo_default Creating 
+ Volume clone-limpo_dados-gateway Creating 
+ Volume clone-limpo_dados-gateway Creating 
+ Volume clone-limpo_dados-gateway Created 
+ Volume clone-limpo_dados-gateway Created 
+ Network clone-limpo_default Created 
+ Network clone-limpo_default Created 
+ Container clone-limpo-provider-fake-1 Creating 
+ Container clone-limpo-postgres-1 Creating 
+ Container clone-limpo-provider-fake-1 Created 
+ Container clone-limpo-postgres-1 Created 
+ Container clone-limpo-gateway-1 Creating 
+ Container clone-limpo-gateway-1 Created 
+ Container clone-limpo-governanca-chaves-1 Creating 
+ Container clone-limpo-governanca-chaves-1 Created 
+ Container clone-limpo-app-1 Creating 
+ Container clone-limpo-app-1 Created 
+ Container clone-limpo-edge-1 Creating 
+ Container clone-limpo-edge-1 Created 
+ Container clone-limpo-postgres-1 Starting 
+ Container clone-limpo-provider-fake-1 Starting 
+ Container clone-limpo-postgres-1 Started 
+ Container clone-limpo-provider-fake-1 Started 
+ Container clone-limpo-postgres-1 Waiting 
+ Container clone-limpo-provider-fake-1 Waiting 
+ Container clone-limpo-postgres-1 Healthy 
+ Container clone-limpo-provider-fake-1 Healthy 
+ Container clone-limpo-gateway-1 Starting 
+ Container clone-limpo-gateway-1 Started 
+ Container clone-limpo-gateway-1 Waiting 
+ Container clone-limpo-gateway-1 Healthy 
+ Container clone-limpo-governanca-chaves-1 Starting 
+ Container clone-limpo-governanca-chaves-1 Started 
+ Container clone-limpo-provider-fake-1 Waiting 
+ Container clone-limpo-gateway-1 Waiting 
+ Container clone-limpo-governanca-chaves-1 Waiting 
+ Container clone-limpo-provider-fake-1 Healthy 
+ Container clone-limpo-gateway-1 Healthy 
+ Container clone-limpo-governanca-chaves-1 Exited 
+ Container clone-limpo-app-1 Starting 
+ Container clone-limpo-app-1 Started 
+ Container clone-limpo-app-1 Waiting 
+ Container clone-limpo-app-1 Healthy 
+ Container clone-limpo-edge-1 Starting 
+ Container clone-limpo-edge-1 Started 
+ Container clone-limpo-postgres-1 Waiting 
+ Container clone-limpo-governanca-chaves-1 Waiting 
+ Container clone-limpo-provider-fake-1 Waiting 
+ Container clone-limpo-edge-1 Waiting 
+ Container clone-limpo-app-1 Waiting 
+ Container clone-limpo-gateway-1 Waiting 
+ Container clone-limpo-provider-fake-1 Healthy 
+ Container clone-limpo-app-1 Healthy 
+ Container clone-limpo-postgres-1 Healthy 
+ Container clone-limpo-edge-1 Healthy 
+ Container clone-limpo-gateway-1 Healthy 
+ Container clone-limpo-governanca-chaves-1 Exited 
+  subida completa em 41s
+
+### 3. curl -s localhost:8000/health
+  status=200 tempo=0.005000s
+  corpo: {"status":"ok"}
+
+### 4. servicos no ar
+app Up 4 seconds (healthy)
+edge Up 1 second
+gateway Up 27 seconds (healthy)
+postgres Up 33 seconds (healthy)
+provider-fake Up 33 seconds (healthy)
+
+### 5. a suite de caracterizacao, num comando
+ Container clone-limpo-gateway-1 Running 
+ Container clone-limpo-postgres-1 Running 
+ Container clone-limpo-provider-fake-1 Running 
+ Container clone-limpo-edge-1 Running 
+ Container clone-limpo-app-1 Running 
+ Container clone-limpo-provider-fake-1 Waiting 
+ Container clone-limpo-postgres-1 Waiting 
+ Container clone-limpo-provider-fake-1 Healthy 
+ Container clone-limpo-postgres-1 Healthy 
+ Container clone-limpo-gateway-1 Waiting 
+ Container clone-limpo-gateway-1 Healthy 
+ Container clone-limpo-governanca-chaves-1 Starting 
+ Container clone-limpo-governanca-chaves-1 Started 
+ Container clone-limpo-provider-fake-1 Waiting 
+ Container clone-limpo-gateway-1 Waiting 
+ Container clone-limpo-governanca-chaves-1 Waiting 
+ Container clone-limpo-gateway-1 Healthy 
+ Container clone-limpo-provider-fake-1 Healthy 
+ Container clone-limpo-governanca-chaves-1 Exited 
+ Container clone-limpo-app-1 Waiting 
+ Container clone-limpo-app-1 Healthy 
+ Image clone-limpo-tests Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.78kB done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 230B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/python:3.12-slim
+#3 DONE 0.6s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 18.46kB 0.0s done
+#5 DONE 0.1s
+
+#6 [1/5] FROM docker.io/library/python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+#6 resolve docker.io/library/python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+#6 resolve docker.io/library/python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 0.1s done
+#6 DONE 0.1s
+
+#7 [4/5] RUN pip install --no-cache-dir -r requirements.txt
+#7 CACHED
+
+#8 [2/5] WORKDIR /tests
+#8 CACHED
+
+#9 [3/5] COPY requirements.txt ./
+#9 CACHED
+
+#10 [5/5] COPY . .
+#10 DONE 0.1s
+
+#11 exporting to image
+#11 exporting layers
+#11 exporting layers 0.2s done
+#11 exporting manifest sha256:1232b70bb27b334ebbbb3688b09ecdef064e85b638cc50b5dfea1c2e4630ca32
+#11 exporting manifest sha256:1232b70bb27b334ebbbb3688b09ecdef064e85b638cc50b5dfea1c2e4630ca32 0.0s done
+#11 exporting config sha256:99015baac6ad13a6c9fbfacb988605c1058a51f9d47ea82ba54f833ede9613e1 0.0s done
+#11 exporting attestation manifest sha256:a10caac45e162ccd8afa01dce3a73c6c2cbfc70e2da9b76a563b5c0add6a3dff
+#11 exporting attestation manifest sha256:a10caac45e162ccd8afa01dce3a73c6c2cbfc70e2da9b76a563b5c0add6a3dff 0.0s done
+#11 exporting manifest list sha256:b3f83e2a83d82514ec364bc06107b9f7cbe02f273625cebfbfdc7b45a3ef6912 0.0s done
+#11 naming to docker.io/library/clone-limpo-tests:latest 0.0s done
+#11 unpacking to docker.io/library/clone-limpo-tests:latest 0.1s done
+#11 DONE 0.5s
+
+#12 resolving provenance for metadata file
+#12 DONE 0.1s
+ Image clone-limpo-tests Built 
+ Container clone-limpo-provider-fake-1 Waiting 
+ Container clone-limpo-app-1 Waiting 
+ Container clone-limpo-provider-fake-1 Healthy 
+ Container clone-limpo-app-1 Healthy 
+ Container clone-limpo-tests-run-66965642bec5 Creating 
+ Container clone-limpo-tests-run-66965642bec5 Created 
+......................                                                   [100%]
+22 passed in 69.05s (0:01:09)
+
+### 6. metrica: o script da main sobre a propria app e sobre um worktree da tag v1-coupled
+component         ca  ce     i     a     d
+adapters.gateway   1   1  0.50  0.00  0.50
+classification     1   3  0.75  0.00  0.25
+config             6   0  0.00  0.00  1.00
+extraction         1   3  0.75  0.00  0.25
+main               0   7  1.00  0.00  0.00
+ports              5   0  0.00  1.00  0.00
+report             1   4  0.80  0.00  0.20
+schemas            5   0  0.00  0.00  1.00
+suggestion         1   3  0.75  0.00  0.25
+tickets            1   1  0.50  0.00  0.50
+
+CSV gravado em /repo/metrics/results/main.csv
+grafico gravado em /repo/metrics/results/main.png
+component       ca  ce     i     a     d
+classification   1   3  0.75  0.00  0.25
+config           6   0  0.00  0.00  1.00
+extraction       1   3  0.75  0.00  0.25
+llm              4   1  0.20  0.00  0.80
+main             0   5  1.00  0.00  0.00
+report           1   4  0.80  0.00  0.20
+schemas          5   0  0.00  0.00  1.00
+suggestion       1   3  0.75  0.00  0.25
+tickets          1   1  0.50  0.00  0.50
+
+CSV gravado em /repo/metrics/results/v1-coupled.csv
+grafico gravado em /repo/metrics/results/v1-coupled.png
+  main.csv reproduzido? (diff contra o versionado no fork):
+    identico
+  v1-coupled.csv reproduzido?
+    identico
+
+### 7. conferencias de tag e de contrato
+  v1-coupled: app/ igual ao commit base? (git diff <base> v1-coupled -- app/)
+    (vazio acima = app/ identico ao recebido)
+  v1 vs v2 na suite de caracterizacao? (git diff v1-coupled v2-decoupled -- tests/characterization/)
+    (vazio acima = nas duas tags a suite e a mesma)
+  provider-fake/, edge/ e data/ nao foram alterados em relacao ao commit base?
+    (vazio acima = intactos)
+
+### 8. (checagens estaticas de segredo e de nome fisico: feitas fora deste roteiro, com busca no
+    repositorio: nenhum resultado. A definicao do servico app so recebe GATEWAY_URL e GATEWAY_API_KEY.)
+
+### 9. derrubando o clone
+ Container clone-limpo-edge-1 Stopping 
+ Container clone-limpo-edge-1 Stopped 
+ Container clone-limpo-edge-1 Removing 
+ Container clone-limpo-edge-1 Removed 
+ Container clone-limpo-app-1 Stopping 
+ Container clone-limpo-app-1 Stopped 
+ Container clone-limpo-app-1 Removing 
+ Container clone-limpo-app-1 Removed 
+ Container clone-limpo-governanca-chaves-1 Stopping 
+ Container clone-limpo-governanca-chaves-1 Stopped 
+ Container clone-limpo-governanca-chaves-1 Removing 
+ Container clone-limpo-governanca-chaves-1 Removed 
+ Container clone-limpo-gateway-1 Stopping 
+ Container clone-limpo-gateway-1 Stopped 
+ Container clone-limpo-gateway-1 Removing 
+ Container clone-limpo-gateway-1 Removed 
+ Container clone-limpo-provider-fake-1 Stopping 
+ Container clone-limpo-postgres-1 Stopping 
+ Container clone-limpo-provider-fake-1 Stopped 
+ Container clone-limpo-provider-fake-1 Removing 
+ Container clone-limpo-provider-fake-1 Removed 
+ Container clone-limpo-postgres-1 Stopped 
+ Container clone-limpo-postgres-1 Removing 
+ Container clone-limpo-postgres-1 Removed 
+ Network clone-limpo_default Removing 
+ Network clone-limpo_default Removed 
+fim

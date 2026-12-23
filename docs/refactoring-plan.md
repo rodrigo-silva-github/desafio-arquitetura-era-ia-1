@@ -208,3 +208,19 @@ registradas para os passos seguintes:
 - O formato do prompt (`TASK: <task>\n<conteudo>`) se confirmou como parte do contrato observável: é
   ele que mantém o provedor determinístico devolvendo exatamente o que a suíte fixou — a suíte
   passou na `v1-coupled` e na `v2-decoupled` sem uma linha de diferença.
+
+## 8. Revisão 3 do plano (fechamento)
+
+Os dois itens que ficaram pendentes de propósito na revisão 2 foram fechados, cada um no seu MR:
+
+- **timeout por feature, retry, fallback e governança** entraram no MR6 (`feat/governanca`), com os
+  ADRs 0002 e 0003 e os oito cenários medidos que estão em `docs/evidencias/mr6-fallback-e-governanca.txt`;
+  o `GATEWAY_TIMEOUT` de 30 s herdado do piloto foi substituído pelos timeouts por capacidade em
+  `app/helpdesk/config.py` (12 s para F1/F4, 20 s para F2/F3), porque um timeout de 30 s nunca cortaria
+  nada antes da borda.
+- **os modos de execução por feature** entraram no MR7 (`feat/modos-execucao`), com o ADR 0004 e a
+  atualização da suíte da `main` — que continua sendo o mesmo registro do comportamento nas duas tags.
+
+O critério de pronto do plano terminou cumprido na `main`: nenhum componente na zona de dor além de
+`config` e `schemas` (declarados estáveis por natureza), `llm` fora, `adapters.gateway` como único
+componente que fala com o gateway e nenhuma feature importando-o. Nada do plano precisou ser refeito.

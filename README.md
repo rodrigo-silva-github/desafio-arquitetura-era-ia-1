@@ -31,9 +31,6 @@ As tags `v1-coupled` e `v2-decoupled` marcam os estados intermediários exigidos
 `tests/`); a segunda já fala somente pelo gateway, ainda com os modos de execução originais. A versão
 final está descrita nas seções Fluxos, Tabela de capacidades e Tabela de fallback.
 
-> Seções marcadas como *(em construção)* são preenchidas nos MRs seguintes; cada MR fecha um entregável
-> verificável.
-
 ## Diagnóstico da v1
 
 Todas as medições foram feitas pela borda (`localhost:8000`), com o provider simulado em modo `normal`,
@@ -191,7 +188,7 @@ compose, pela borda:
 docker compose run --rm tests
 ```
 
-O script de métrica (MR3) recebe a pasta `app/helpdesk/` de qualquer checkout e grava
+O script de métrica recebe a pasta `app/helpdesk/` de qualquer checkout e grava
 `metrics/results/<nome>.csv` (cabeçalho `component,ca,ce,i,a,d`) e o gráfico A × I:
 
 ```
@@ -210,6 +207,28 @@ docker run --rm -v "$PWD:/repo" -w /repo helpdesk-metrics \
 
 Sem Docker, `python3 metrics/coupling.py <caminho> --name <nome>` grava o CSV com a biblioteca
 padrão e avisa caso o matplotlib não esteja disponível para o gráfico.
+
+### Verificação em clone limpo
+
+O que o avaliador faz, replicado sobre um clone do próprio fork — sem passo manual, sem ajuste de
+ambiente (registro cru em `docs/evidencias/mr8-verificacao-clone-limpo.txt`):
+
+```
+$ git clone https://github.com/rodrigo-silva-github/desafio-arquitetura-era-ia-1.git && cd desafio-arquitetura-era-ia-1
+$ cp .env.example .env && docker compose up -d --build --wait
+  subida completa em 41s
+$ curl -s localhost:8000/health
+  status=200 tempo=0.005s   {"status":"ok"}
+$ docker compose run --rm tests
+  22 passed in 69.05s
+$ git worktree add .worktrees/v1 v1-coupled
+$ docker run --rm -v "$PWD:/repo" -w /repo helpdesk-metrics \
+    python metrics/coupling.py .worktrees/v1/app/helpdesk --name v1-coupled
+  metrics/results/v1-coupled.csv idêntico ao versionado
+```
+
+O `.env.example` traz tudo o que a subida precisa (inclusive as chaves virtuais de demonstração, criadas
+sem passo manual pelo serviço `governanca-chaves`), e a suíte roda contra o ambiente que acabou de subir.
 
 ## Métrica
 
@@ -597,3 +616,4 @@ arquivos gerados pelos roteiros, sem edição posterior:
 | `mr7-extras.txt` | o evento `error` no meio do fluxo (`midstream_error`) e a sequência de tentativas com o primário em `error_500` nos modos novos |
 | `mr7-troca.txt` | a troca do modelo físico de uma capacidade: só config do gateway + restart do gateway, com o serviço `app` intacto |
 | `mr7-mes.txt` | o relatório do mês inteiro (5.000 tickets) e as chamadas `topics` que o produziram, registradas em `/admin/calls` |
+| `mr8-verificacao-clone-limpo.txt` | a verificação final: clone do fork, `cp .env.example .env`, `docker compose up -d --build --wait` (41 s), saúde `200`, a suíte (22 testes) e a reprodução dos dois CSVs de métrica |
