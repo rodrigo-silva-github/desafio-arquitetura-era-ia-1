@@ -1,6 +1,6 @@
 ### 1. As chamadas da tarefa topics registradas em /admin/calls (JSON)
-  registros devolvidos: 0 | com task=topics: 0
-  por modelo: {}
+  registros devolvidos: 34 | com task=topics: 34
+  por modelo: {'anthropic/claude-fake-large': 34}, status: {200: 34}
   (a tarefa do mes inteiro faz 34 chamadas de 150 tickets: 34 lotes)
 
 ### 2. F2 com o primario em midstream_error: evento error no meio do stream

@@ -9,7 +9,7 @@
   aceite do mes: HTTP 202 em 0.09s (orcamento: ate 1 s) | consulta: /reports/topics/status/15cadd27
   pronto depois de 336s: HTTP 303 para o resultado
   relatorio completo: total_tickets=5000, 15 temas
-  /admin/calls: 0 chamadas `topics` da tarefa (ex.: -)
+  /admin/calls: 34 chamadas `topics` da tarefa, todas em anthropic/claude-fake-large, status 200 (detalhe em mr7-mes.txt)
 
 ### SO OS DOIS `large` FORA (error_500) - o fallback de produto
   F1: HTTP 200 em 6.42s {"ticket_id":"TK-00042","category":"delivery","priority":"high"}
