@@ -1,18 +1,15 @@
 import os
 
-OPENAI_API_KEY = os.environ["FAKE_OPENAI_KEY"]
-ANTHROPIC_API_KEY = os.environ["FAKE_ANTHROPIC_KEY"]
+# Nomes logicos das capacidades: a aplicacao pede pelo nome logico e o gateway
+# decide qual provedor e modelo fisico respondem.
+CLASSIFICATION_CAPABILITY = "classificacao-ticket"
+SUGGESTION_CAPABILITY = "sugestao-resposta"
+REPORT_CAPABILITY = "relatorio-temas"
+EXTRACTION_CAPABILITY = "extracao-pedido"
 
-OPENAI_BASE_URL = "http://provider-fake:8090/openai/v1"
-ANTHROPIC_BASE_URL = "http://provider-fake:8090/anthropic"
-
-# A classificação e a extração rodam na OpenAI; a sugestão e o relatório, na Anthropic.
-CLASSIFICATION_MODEL = "gpt-fake-large"
-EXTRACTION_MODEL = "gpt-fake-large"
-SUGGESTION_MODEL = "claude-fake-large"
-REPORT_MODEL = "claude-fake-large"
-
-MAX_OUTPUT_TOKENS = 2000
+GATEWAY_URL = os.environ["GATEWAY_URL"]
+GATEWAY_API_KEY = os.environ["GATEWAY_API_KEY"]
+GATEWAY_TIMEOUT = float(os.environ.get("GATEWAY_TIMEOUT", "30"))
 
 TICKETS_FILE = "/data/tickets.jsonl"
 TICKETS_PER_CALL = 150

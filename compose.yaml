@@ -17,11 +17,9 @@ services:
 
   app:
     build: ./app
-    env_file: .env
     environment:
-      # A aplicacao fala com o gateway, com uma chave do proprio gateway. As chaves
-      # dos provedores ainda chegam por env_file apenas enquanto a migracao nao
-      # termina: a `v2-decoupled` remove o env_file daqui.
+      # A aplicacao fala com o gateway, com uma chave do proprio gateway. Nenhuma
+      # chave de provedor chega aqui: quem as recebe e o servico gateway.
       GATEWAY_URL: http://gateway:4000
       GATEWAY_API_KEY: ${GATEWAY_API_KEY}
     volumes:

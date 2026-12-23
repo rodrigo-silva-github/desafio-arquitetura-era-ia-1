@@ -140,6 +140,71 @@ Como o que o agente produzir será aceito ou rejeitado:
 O resultado do handoff (o que o agente produziu, o que foi rejeitado e por quê) é registrado na
 seção 6 deste documento, no MR de escalada.
 
-## 6. Registro do handoff (a preencher no MR de escalada)
+## 6. Registro do handoff para o agente de IA (escalada)
 
-*(em construção)* — MR5.
+**Agente usado.** Subagente de IA do próprio Hermes (`delegate_task`), com contexto isolado e acesso
+ao repositório. O Claude Code está instalado na máquina, mas com o login expirado (`claude auth
+status` → *Login: Expired*), o que exigiria um OAuth interativo no navegador; por isso não foi usado.
+Não é escolha de arquitetura, é o agente que estava disponível — e o papel exercido é o mesmo:
+recebe a tarefa repetitiva e responde pelo que produz, comigo como juiz.
+
+**O que foi entregue ao agente** (o brief, resumido; o texto completo ia com os caminhos e as
+assinaturas reais):
+
+- o repositório e a branch em checkout, com a instrução de não commitar e não subir/derrubar
+  containers;
+- o estado já pilotado: `ports.CapacidadeLLM` (`gerar(capacidade, task, conteudo) -> str`),
+  `adapters.gateway.GatewayLLM(base_url, api_key, timeout)`, `llm.py` a ser removido;
+- a tarefa, passo a passo: migrar as quatro features para consumir **só** a porta (recebida por
+  parâmetro), pedindo a capacidade pelo nome lógico; `main.py` como ponto de composição e único
+  importador do adaptador; `config.py` sem chave/base URL de provedor e sem nome físico de modelo;
+  apagar `llm.py`; tirar `openai`/`anthropic` do `requirements.txt`; remover `env_file: .env` do
+  serviço `app` no compose;
+- as restrições não negociáveis: nenhum nome físico de modelo em `app/`, nenhuma chave de provedor
+  em `app/` nem no ambiente do serviço `app`, mensagem ao modelo exatamente `TASK: <task>\n<conteudo>`,
+  rotas e respostas idênticas, `tests/characterization/` intocável;
+- a proibição de alterar `provider-fake/`, `edge/`, `data/`, `gateway/`, `tests/`, `metrics/` e
+  `docs/`.
+
+**O que o agente produziu.** Migrou as quatro features e o `main.py`, reescreveu o `config.py`
+(quatro constantes de capacidade lógica, `GATEWAY_URL`, `GATEWAY_API_KEY`, `GATEWAY_TIMEOUT` com
+padrão de 30 s), apagou o `llm.py`, tirou os dois SDKs do `requirements.txt` e removeu o
+`env_file: .env` do serviço `app`. Decisões próprias que ele registrou: substituir o helper
+`parse_json` do antigo `llm.py` por `json.loads` inline; remover `MAX_OUTPUT_TOKENS` (só era usado
+pelo `call_anthropic` apagado); e reescrever um comentário do compose que ficaria factualmente
+errado.
+
+**Como o resultado foi julgado** — o relatório do agente **não** foi aceito como prova (a validação
+que ele fez foi com o gateway *stubado* num venv efêmero, não contra o ambiente real):
+
+| Juiz | Comando | Resultado que aceitou a entrega |
+|---|---|---|
+| Suíte de caracterização | `docker compose run --rm tests` | `18 passed in 30.98s`, com `tests/characterization/` **sem nenhuma alteração** |
+| Métrica | `docker compose run` do script sobre `app/helpdesk` | `llm` removido; `ports` A = 1,00 e D = 0,00; `adapters.gateway` com `Ca = 1` (só `main`); nenhuma zona de dor além de `config`/`schemas` |
+| Critérios de gateway | `grep -rnE "gpt-fake\|claude-fake" app/` e `grep -rnE "FAKE_OPENAI_KEY\|FAKE_ANTHROPIC_KEY" app/` | vazios |
+| Credenciais fora da app | `docker compose exec app env` e `docker compose config` (bloco `app`) | só `GATEWAY_URL` e `GATEWAY_API_KEY`; sem `env_file`, sem chave de provedor |
+| Contrato preservado | `docker compose run --rm tests` + chamada pela borda | `200` com os mesmos corpos; a suíte fixa o corpo das quatro features |
+| Troca de modelo por configuração | editar `gateway/config.yaml`, `docker compose restart gateway` | chamada seguinte em `/admin/calls` com o novo modelo físico e `app` com o mesmo `StartedAt` |
+
+**O que foi rejeitado ou ajustado.** Nada do código precisou ser rejeitado: o diff, as assinaturas, os
+imports e o formato da mensagem conferem. Duas decisões do agente ficaram aceitas **com ressalva**,
+registradas para os passos seguintes:
+
+1. `GATEWAY_TIMEOUT` com padrão de 30 s: é igual ao tempo que a borda tolera, então na `v2-decoupled`
+   ele preserva o comportamento antigo (que não tinha timeout nenhum), mas não serve para a `main`.
+   Na `v2-decoupled` o comportamento externo não pode mudar; o timeout por feature entra junto com o
+   ADR de execução, no gerador de modos.
+2. Reescrita do comentário do `compose.yaml`: aceita, porque o texto antigo passaria a descrever um
+   estado que não existe mais.
+
+## 7. Revisão 2 do plano (depois de escalar)
+
+- O critério de pronto foi atingido com a medida: `llm` fora, `ports` com A = 1,00, adaptador com
+  `Ca = 1` vindo de `main`, nenhuma feature importando o adaptador, nenhuma zona de dor além das
+  exceções declaradas. Nada do plano precisou ser refeito.
+- O que o plano previa e continua pendente de propósito: **timeout por feature e retry/fallback**
+  (requisito 5 e 6), que não mudam o comportamento externo e por isso não poderiam entrar antes da
+  tag `v2-decoupled`. O padrão de 30 s do piloto/escalada fica como herança da v1 até lá.
+- O formato do prompt (`TASK: <task>\n<conteudo>`) se confirmou como parte do contrato observável: é
+  ele que mantém o provedor determinístico devolvendo exatamente o que a suíte fixou — a suíte
+  passou na `v1-coupled` e na `v2-decoupled` sem uma linha de diferença.
