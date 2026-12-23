@@ -1,49 +1,133 @@
 # Configuracao do AI Gateway (LiteLLM Proxy).
 #
-# A aplicacao nao conhece provedor nem modelo fisico: ela pede uma capacidade
-# logica pelo nome (model_name abaixo) e se autentica com uma chave do proprio
-# gateway. As chaves dos provedores existem apenas neste container, vindas do
-# .env pela raiz do compose — nenhum outro servico as recebe.
+# A aplicacao nao conhece provedor nem modelo fisico: ela pede uma capacidade logica
+# pelo nome (as chaves `model_name` abaixo), se autentica com uma chave do proprio
+# gateway e nao sabe de nada alem disso. As chaves dos provedores existem somente
+# neste container, vindas do .env pela raiz do compose.
+#
+# Por capacidade existem ate tres destinos:
+#   <capacidade>              destino primario (modelo large)
+#   <capacidade>-equivalente  fallback tecnico: o modelo large do outro provedor
+#   <capacidade>-fraco        fallback de produto: o modelo mini, onde a feature aceita
+#                             uma resposta pior que nenhuma (a extracao NAO tem: a
+#                             decisao por feature esta no ADR da politica de fallback)
 #
 # Os precos por token sao os do README do provider simulado. Sem eles o gateway
 # calcularia custo zero para os modelos fake e nenhum orcamento estouraria.
 
 model_list:
-  # F1 - classificar ticket
+  # ------------------------------------------------------------- F1 - classificar ticket
   - model_name: classificacao-ticket
     litellm_params:
       model: openai/gpt-fake-large
       api_base: http://provider-fake:8090/openai/v1
       api_key: os.environ/FAKE_OPENAI_KEY
+      timeout: 3
       input_cost_per_token: 0.0000025    # US$ 2,50 por 1M
       output_cost_per_token: 0.00001     # US$ 10,00 por 1M
+  - model_name: classificacao-ticket-equivalente
+    litellm_params:
+      model: anthropic/claude-fake-large
+      api_base: http://provider-fake:8090/anthropic
+      api_key: os.environ/FAKE_ANTHROPIC_KEY
+      timeout: 3
+      input_cost_per_token: 0.000003     # US$ 3,00 por 1M
+      output_cost_per_token: 0.000015    # US$ 15,00 por 1M
+  - model_name: classificacao-ticket-fraco
+    litellm_params:
+      model: openai/gpt-fake-mini
+      api_base: http://provider-fake:8090/openai/v1
+      api_key: os.environ/FAKE_OPENAI_KEY
+      timeout: 3
+      input_cost_per_token: 0.00000015   # US$ 0,15 por 1M
+      output_cost_per_token: 0.0000006   # US$ 0,60 por 1M
 
-  # F2 - sugerir resposta
+  # --------------------------------------------------------------- F2 - sugerir resposta
   - model_name: sugestao-resposta
     litellm_params:
       model: anthropic/claude-fake-large
       api_base: http://provider-fake:8090/anthropic
       api_key: os.environ/FAKE_ANTHROPIC_KEY
-      input_cost_per_token: 0.000003     # US$ 3,00 por 1M
-      output_cost_per_token: 0.000015    # US$ 15,00 por 1M
+      timeout: 25          # a sugestao inteira leva ~16 s no modo normal
+      stream_timeout: 3    # em streaming, 3 s sem trecho novo e falha (o primeiro chega em ~0,8 s)
+      input_cost_per_token: 0.000003
+      output_cost_per_token: 0.000015
+  - model_name: sugestao-resposta-equivalente
+    litellm_params:
+      model: openai/gpt-fake-large
+      api_base: http://provider-fake:8090/openai/v1
+      api_key: os.environ/FAKE_OPENAI_KEY
+      timeout: 25
+      stream_timeout: 3
+      input_cost_per_token: 0.0000025
+      output_cost_per_token: 0.00001
+  - model_name: sugestao-resposta-fraco
+    litellm_params:
+      model: anthropic/claude-fake-mini
+      api_base: http://provider-fake:8090/anthropic
+      api_key: os.environ/FAKE_ANTHROPIC_KEY
+      timeout: 10
+      stream_timeout: 3
+      input_cost_per_token: 0.0000008    # US$ 0,80 por 1M
+      output_cost_per_token: 0.000004    # US$ 4,00 por 1M
 
-  # F3 - relatorio de temas
+  # ------------------------------------------------------------ F3 - relatorio de temas
   - model_name: relatorio-temas
     litellm_params:
       model: anthropic/claude-fake-large
       api_base: http://provider-fake:8090/anthropic
       api_key: os.environ/FAKE_ANTHROPIC_KEY
+      timeout: 15          # um lote de 150 tickets leva ~10 s no modo normal
       input_cost_per_token: 0.000003
       output_cost_per_token: 0.000015
+  - model_name: relatorio-temas-equivalente
+    litellm_params:
+      model: openai/gpt-fake-large
+      api_base: http://provider-fake:8090/openai/v1
+      api_key: os.environ/FAKE_OPENAI_KEY
+      timeout: 15
+      input_cost_per_token: 0.0000025
+      output_cost_per_token: 0.00001
+  - model_name: relatorio-temas-fraco
+    litellm_params:
+      model: anthropic/claude-fake-mini
+      api_base: http://provider-fake:8090/anthropic
+      api_key: os.environ/FAKE_ANTHROPIC_KEY
+      timeout: 15
+      input_cost_per_token: 0.0000008
+      output_cost_per_token: 0.000004
 
-  # F4 - extrair dados do pedido
+  # ----------------------------- F4 - extrair dados do pedido (sem fallback com modelo fraco)
   - model_name: extracao-pedido
     litellm_params:
       model: openai/gpt-fake-large
       api_base: http://provider-fake:8090/openai/v1
       api_key: os.environ/FAKE_OPENAI_KEY
+      timeout: 3
       input_cost_per_token: 0.0000025
       output_cost_per_token: 0.00001
+  - model_name: extracao-pedido-equivalente
+    litellm_params:
+      model: anthropic/claude-fake-large
+      api_base: http://provider-fake:8090/anthropic
+      api_key: os.environ/FAKE_ANTHROPIC_KEY
+      timeout: 3
+      input_cost_per_token: 0.000003
+      output_cost_per_token: 0.000015
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL
+  # As chaves virtuais (com orcamento e com limite de requisicoes) nascem do .env pelo
+  # servico `governanca-chaves`, sem passo manual: ver o ADR 0002.
+
+router_settings:
+  num_retries: 1        # 2 tentativas por destino (primario, equivalente e fraco)
+  retry_after: 1        # pelo menos 1 s antes de tentar de novo, para falha transitoria
+  allowed_fails: 2
+  cooldown_time: 15     # destino que falha 2 vezes sai de rotacao por 15 s
+  fallbacks:
+    - classificacao-ticket: ["classificacao-ticket-equivalente", "classificacao-ticket-fraco"]
+    - sugestao-resposta: ["sugestao-resposta-equivalente", "sugestao-resposta-fraco"]
+    - relatorio-temas: ["relatorio-temas-equivalente", "relatorio-temas-fraco"]
+    - extracao-pedido: ["extracao-pedido-equivalente"]

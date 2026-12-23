@@ -138,9 +138,14 @@ docker compose up -d --build --wait app   # é preciso reconstruir a imagem: 14,
   → F1 `200` em 0,456 s e /admin/calls mostra "gpt-fake-mini classify 200 375ms"
 ```
 
-Observado também, de brinde para a decisão de fallback: a saída mudou com o modelo menor. Para o mesmo
-ticket, `gpt-fake-large` devolveu `{"category":"delivery","priority":"high"}` e `gpt-fake-mini` devolveu
-`{"category":"other","priority":"medium"}`.
+> **Correção registrada no MR6.** A primeira leitura desses dois resultados sugeria que o modelo menor
+> havia mudado a classificação. Não muda. Chamando o provider simulado direto, três vezes, nos dois
+> tamanhos, o texto usado aqui — `Meu pedido #481516 nao chegou`, sem acentos e sem `urgente` — devolve
+> `{"category":"other","priority":"medium"}` **nos dois tamanhos**; com o texto completo do contrato
+> (`Meu pedido #481516 não chegou e já passou do prazo, urgente`) os dois devolvem
+> `delivery`/`high`. O que muda a saída é o texto, não o tamanho do modelo. A evidência de qualidade que
+> sustenta a decisão de fallback com modelo fraco foi levantada à parte e está no ADR da política de
+> fallback.
 
 A alteração foi desfeita antes de qualquer tag (`git checkout -- app/helpdesk/config.py` + rebuild);
 neste ponto `app/` está idêntico ao do repositório base.
@@ -259,11 +264,116 @@ Leitura da diferença em relação à v1:
 
 ## Tabela de capacidades
 
-*(em construção)* — MR4/MR5.
+Uma capacidade lógica por feature. A aplicação só conhece o nome lógico; o mapeamento para modelo
+físico, os preços, os timeouts por tentativa e a cadeia de fallback vivem em `gateway/config.yaml`.
+
+| Feature | Capacidade lógica | Destino primário | Destino equivalente (fallback técnico) | Modelo fraco (fallback de produto) |
+|---|---|---|---|---|
+| F1 classificar ticket | `classificacao-ticket` | `openai/gpt-fake-large` | `anthropic/claude-fake-large` | `openai/gpt-fake-mini` |
+| F2 sugerir resposta | `sugestao-resposta` | `anthropic/claude-fake-large` | `openai/gpt-fake-large` | `anthropic/claude-fake-mini` |
+| F3 relatório de temas | `relatorio-temas` | `anthropic/claude-fake-large` | `openai/gpt-fake-large` | `anthropic/claude-fake-mini` |
+| F4 extrair pedido | `extracao-pedido` | `openai/gpt-fake-large` | `anthropic/claude-fake-large` | — (falha explícita) |
+
+Número máximo de tentativas por destino. **A aplicação não repete nada** (httpx não repete por padrão e
+os SDKs dos providers não existem mais em `app/`): o retry é único e mora no gateway, somando
+**no máximo 2 tentativas por destino** — 6 tentativas no pior caso da F1/F2/F3 (2 no primário, 2 no
+equivalente, 2 no fraco) e 4 no pior caso da F4 (2 no primário, 2 no equivalente).
+
+| Mecanismo | Valor | Onde está |
+|---|---|---|
+| tentativas por destino | 2 | `gateway/config.yaml` → `router_settings.num_retries: 1` |
+| espera antes de repetir (backoff) | mínimo 1 s | `router_settings.retry_after: 1` |
+| timeout por tentativa | 3 s (F1, F4) · 25 s (F2, resposta inteira) · 15 s (F3, um lote de 150) | `litellm_params.timeout` de cada destino |
+| timeout de streaming | 3 s sem trecho novo (o primeiro trecho chega em ~0,8 s no modo normal) | `litellm_params.stream_timeout` (F2) |
+| destino em cooldown | depois de 2 falhas, 15 s fora da rotação | `router_settings.allowed_fails` / `cooldown_time` |
+| retry na aplicação | nenhum | `app/helpdesk/adapters/gateway.py` |
+| timeout na aplicação (orçamento externo) | 10 s (F1, F4) · 20 s (F2, F3) | `app/helpdesk/config.py` |
+
+O timeout da aplicação é sempre maior que o pior caso de sucesso do gateway para a mesma capacidade e
+menor que os 30 s da borda: quando o gateway inteiro está fora, a feature corta na aplicação e responde
+erro explícito, sem chegar ao 504 da borda.
+
+Chaves virtuais do sistema, criadas pelo serviço `governanca-chaves` a partir do `.env` (sem passo
+manual — ver o roteiro de governança):
+
+| Chave (`key_alias`) | Uso | Modelos permitidos | Orçamento | Limite de requisições |
+|---|---|---|---|---|
+| `aplicacao-helpdesk` | a aplicação (`GATEWAY_API_KEY`) | as quatro capacidades | US$ 50 / 30 dias | — |
+| `demonstracao-orcamento` | roteiro de orçamento | `classificacao-ticket` | US$ 0,0002 / 30 dias | — |
+| `demonstracao-limite` | roteiro de limite | `classificacao-ticket` | — | 1 req/min |
 
 ## Tabela de fallback
 
-*(em construção)* — MR6.
+A decisão de produto (qual política por feature, com a evidência de qualidade de cada tarefa nos dois
+tamanhos de modelo) está no ADR 0003 — `docs/adr/0003-politica-de-fallback.md`. O que está declarado
+aqui é o efeito observável, e o requisito 5 cobra exatamente isto: **com os dois modelos `large` em
+`error_500`, cada feature se comporta como esta tabela diz.**
+
+| Feature | Com os dois `large` fora | Com os dois providers inteiros fora |
+|---|---|---|
+| F1 classificar ticket | responde `200` em 7,2 s com o resultado do `mini` (a classificação medida é igual à do `large` em 16 textos) | erro explícito `503`, com motivo, em 8,1 s |
+| F2 sugerir resposta | responde `200` em 7,4 s com o texto do `mini` — mesma estrutura, mais curto (1.066 contra 2.402 caracteres do `large`), e o atendente revisa antes de enviar | erro explícito `503`, com motivo, em 9,1 s |
+| F3 relatório de temas | responde `200` em 8,7 s com o relatório do `mini` (medido em lote de 150 tickets: mesmos 15 temas, mesmas contagens) | erro explícito `503`, com motivo, em 9,5 s |
+| F4 extrair dados do pedido | **falha explícita** `503` em 6,1 s, com motivo: nenhum modelo fraco entra aqui | erro explícito `503`, com motivo, em 6,6 s |
+
+Nenhuma linha desta tabela termina em `504` da borda, e nenhuma fica pendurada: o teto é o timeout
+declarado da feature. A F4 não tem modelo fraco por causa do que ela alimenta (automação de troca sem
+revisão humana): o `mini` errou 3 extrações em 16 textos reais, trocando o número do pedido pelo da
+nota fiscal em dois casos.
+
+## Roteiro de governança
+
+Os dois efeitos exigidos — uma requisição recusada por **orçamento** e outra recusada por **limite de
+requisições** — acontecem no gateway, antes de chegar ao provider. As chaves são criadas pelo próprio
+`docker compose up` (serviço `governanca-chaves`), com os valores declarados no `.env`.
+
+Estado das chaves depois da subida:
+
+```
+$ docker compose exec -T postgres psql -U gateway -d gateway -c \
+    'select key_alias, models, max_budget, budget_duration, rpm_limit, spend
+     from "LiteLLM_VerificationToken" order by key_alias;'
+       key_alias        |                                  models                                  | max_budget | budget_duration | rpm_limit |   spend
+------------------------+--------------------------------------------------------------------------+------------+-----------------+-----------+-----------
+ aplicacao-helpdesk     | {classificacao-ticket,sugestao-resposta,relatorio-temas,extracao-pedido} |         50 | 30d             |           |         0
+ demonstracao-limite    | {classificacao-ticket}                                                   |            |                 |         1 | 0.0001475
+ demonstracao-orcamento | {classificacao-ticket}                                                   |    0.00013 | 30d             |           |         0
+```
+
+**Orçamento.** A chave `demonstracao-orcamento` tem teto de US$ 0,00013, e uma classificação custa
+US$ 0,0001375 (preços do `provider-fake`). O roteiro:
+
+```
+$ export M="Authorization: Bearer $LITELLM_MASTER_KEY"
+$ curl -s -H "Authorization: Bearer $GOVERNANCE_BUDGET_KEY" -H 'Content-Type: application/json' \
+    -d '{"model":"classificacao-ticket","messages":[{"role":"user","content":"TASK: classify\npedido"}]}' \
+    localhost:4000/v1/chat/completions -o /dev/null -w '1a chamada: %{http_code}\n'
+1a chamada: 200                      # passou e consumiu 0,0001375, acima do teto
+$ sleep 6                            # o gateway grava o gasto de forma assíncrona (medido: ~3 s)
+$ curl -s -H "Authorization: Bearer $GOVERNANCE_BUDGET_KEY" -H 'Content-Type: application/json' \
+    -d '{"model":"classificacao-ticket","messages":[{"role":"user","content":"TASK: classify\npedido"}]}' \
+    localhost:4000/v1/chat/completions
+{"error":{"message":"Budget has been exceeded! Key=demonstracao-orcamento (sk-...fake) Current cost: 0.0001375, Max budget: 0.00013","type":"budget_exceeded","code":"429"}}
+```
+
+**Limite de requisições.** A chave `demonstracao-limite` aceita uma requisição por minuto:
+
+```
+$ curl -s ... -H "Authorization: Bearer $GOVERNANCE_RATE_KEY" ... -o /dev/null -w '1a chamada: %{http_code}\n'
+1a chamada: 200
+$ curl -s ... -H "Authorization: Bearer $GOVERNANCE_RATE_KEY" ...
+{"error":{"message":"Rate limit exceeded ... rpm_limit: 1","type":"rate_limit_exceeded","code":"429"}}
+```
+
+**E o provider não é incomodado.** O registro de chamadas do `provider-fake` não cresce com as
+requisições recusadas: medido no mesmo roteiro, uma chamada ao provider antes e uma depois da
+recusa, tanto no orçamento quanto no limite de requisições. As recusas são do gateway, antes de
+qualquer chamada a modelo.
+
+Duas notas de honestidade sobre a ferramenta, ambas no ADR 0002: o gasto só é conferido depois de
+estar registrado no banco (o LiteLLM grava de forma assíncrona, ~3 s), então o roteiro espera esse
+registro entre a primeira chamada e a segunda; e o limite de requisições é uma janela de tempo,
+conferida na hora, sem essa carência.
 
 ## Fluxos
 
