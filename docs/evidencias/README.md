@@ -12,6 +12,7 @@ arquivo traz a medição e o que a produziu. As rotas são sempre medidas pela b
 | `mr7-troca.txt` | a troca do modelo físico de uma capacidade: só `gateway/config.yaml` + `docker compose restart gateway`, com o serviço `app` sem reinício (horário de início idêntico) |
 | `mr7-mes.txt` | o relatório do mês inteiro (5.000 tickets) e as chamadas `topics` que o produziram, registradas em `/admin/calls` |
 | `mr8-verificacao-clone-limpo.txt` | a verificação final sobre um clone do fork: `cp .env.example .env` + `docker compose up -d --build --wait` (41 s), `health` `200`, a suíte (22 testes) e os dois CSVs de métrica reproduzidos |
+| `mr9-governanca.txt` | a reentrada com a chave de demonstração já gasta: uma chamada que consome acima do teto e a subida seguinte — `up --wait` com `0` e `governanca-chaves` com `Exited (0)` |
 
 Os arquivos são versionados porque cada critério do enunciado aponta para uma medição; sem o registro
 cru, a evidência vira afirmação. Os roteiros que os geram estão descritos no README, na seção do

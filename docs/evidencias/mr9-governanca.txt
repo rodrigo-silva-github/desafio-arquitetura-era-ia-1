@@ -1,0 +1,67 @@
+### 1. gasto antes: a chave de demonstracao do orcamento
+demonstracao-orcamento spend=0
+demonstracao-limite spend=0.000285
+
+### 2. uma chamada com a chave de demonstracao (gasta 0,0001375)
+  status: 200
+  (o gateway grava o gasto de forma assincrona; esperando 5s)
+demonstracao-orcamento spend=0
+demonstracao-limite spend=0.000285
+
+### 3. nova subida com o gasto ja registrado
+ Container desafio-arquitetura-era-ia-1-provider-fake-1 Running 
+ Container desafio-arquitetura-era-ia-1-edge-1 Running 
+ Container desafio-arquitetura-era-ia-1-app-1 Running 
+ Container desafio-arquitetura-era-ia-1-gateway-1 Running 
+ Container desafio-arquitetura-era-ia-1-postgres-1 Running 
+ Container desafio-arquitetura-era-ia-1-postgres-1 Waiting 
+ Container desafio-arquitetura-era-ia-1-provider-fake-1 Waiting 
+ Container desafio-arquitetura-era-ia-1-provider-fake-1 Healthy 
+ Container desafio-arquitetura-era-ia-1-postgres-1 Healthy 
+ Container desafio-arquitetura-era-ia-1-gateway-1 Waiting 
+ Container desafio-arquitetura-era-ia-1-gateway-1 Healthy 
+ Container desafio-arquitetura-era-ia-1-governanca-chaves-1 Starting 
+ Container desafio-arquitetura-era-ia-1-governanca-chaves-1 Started 
+ Container desafio-arquitetura-era-ia-1-governanca-chaves-1 Waiting 
+ Container desafio-arquitetura-era-ia-1-provider-fake-1 Waiting 
+ Container desafio-arquitetura-era-ia-1-gateway-1 Waiting 
+ Container desafio-arquitetura-era-ia-1-gateway-1 Healthy 
+ Container desafio-arquitetura-era-ia-1-provider-fake-1 Healthy 
+ Container desafio-arquitetura-era-ia-1-governanca-chaves-1 Exited 
+ Container desafio-arquitetura-era-ia-1-app-1 Waiting 
+ Container desafio-arquitetura-era-ia-1-app-1 Healthy 
+ Container desafio-arquitetura-era-ia-1-postgres-1 Waiting 
+ Container desafio-arquitetura-era-ia-1-governanca-chaves-1 Waiting 
+ Container desafio-arquitetura-era-ia-1-provider-fake-1 Waiting 
+ Container desafio-arquitetura-era-ia-1-edge-1 Waiting 
+ Container desafio-arquitetura-era-ia-1-app-1 Waiting 
+ Container desafio-arquitetura-era-ia-1-gateway-1 Waiting 
+ Container desafio-arquitetura-era-ia-1-app-1 Healthy 
+ Container desafio-arquitetura-era-ia-1-provider-fake-1 Healthy 
+ Container desafio-arquitetura-era-ia-1-edge-1 Healthy 
+ Container desafio-arquitetura-era-ia-1-gateway-1 Healthy 
+ Container desafio-arquitetura-era-ia-1-governanca-chaves-1 Exited 
+ Container desafio-arquitetura-era-ia-1-postgres-1 Healthy 
+  exit do up --wait: 0
+
+### 4. estado do servico de chaves e das chaves
+app Up 2 minutes (healthy)
+gateway Up 3 minutes (healthy)
+governanca-chaves Exited (0) 1 second ago
+governanca-chaves-1  | governanca de chaves aplicada
+governanca-chaves-1  | chave ja existia, reconciliada: aplicacao-helpdesk
+governanca-chaves-1  | chave ja existia, reconciliada: demonstracao-orcamento
+governanca-chaves-1  | gasto de demonstracao-orcamento zerado (teto 0.00013)
+governanca-chaves-1  | chave ja existia, reconciliada: demonstracao-limite
+governanca-chaves-1  | governanca de chaves aplicada
+       key_alias        | max_budget | rpm_limit |   spend   
+------------------------+------------+-----------+-----------
+ aplicacao-helpdesk     |         50 |           |         0
+ demonstracao-limite    |            |         1 |  0.000285
+ demonstracao-orcamento |    0.00013 |           | 0.0001375
+(3 rows)
+
+
+### 5. a aplicacao continua respondendo?
+  health: 200
+  F1: status=200 tempo=1.230000s

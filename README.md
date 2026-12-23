@@ -394,7 +394,8 @@ Os dois efeitos exigidos — uma requisição recusada por **orçamento** e outr
 requisições** — acontecem no gateway, antes de chegar ao provider. As chaves são criadas pelo próprio
 `docker compose up` (serviço `governanca-chaves`), com os valores declarados no `.env`.
 
-Estado das chaves depois da subida:
+Estado das chaves depois da subida (gasto no momento da medição; o da chave de limite acumula, o da de
+demonstração é zerado a cada subida):
 
 ```
 $ docker compose exec -T postgres psql -U gateway -d gateway -c \
@@ -403,7 +404,7 @@ $ docker compose exec -T postgres psql -U gateway -d gateway -c \
        key_alias        |                                  models                                  | max_budget | budget_duration | rpm_limit |   spend
 ------------------------+--------------------------------------------------------------------------+------------+-----------------+-----------+-----------
  aplicacao-helpdesk     | {classificacao-ticket,sugestao-resposta,relatorio-temas,extracao-pedido} |         50 | 30d             |           |         0
- demonstracao-limite    | {classificacao-ticket}                                                   |            |                 |         1 | 0.0001475
+ demonstracao-limite    | {classificacao-ticket}                                                   |            |                 |         1 | 0.000285
  demonstracao-orcamento | {classificacao-ticket}                                                   |    0.00013 | 30d             |           |         0
 ```
 
@@ -437,10 +438,12 @@ requisições recusadas: medido no mesmo roteiro, uma chamada ao provider antes 
 recusa, tanto no orçamento quanto no limite de requisições. As recusas são do gateway, antes de
 qualquer chamada a modelo.
 
-Duas notas de honestidade sobre a ferramenta, ambas no ADR 0002: o gasto só é conferido depois de
+Três notas de honestidade sobre a ferramenta, todas no ADR 0002: o gasto só é conferido depois de
 estar registrado no banco (o LiteLLM grava de forma assíncrona, ~3 s), então o roteiro espera esse
-registro entre a primeira chamada e a segunda; e o limite de requisições é uma janela de tempo,
-conferida na hora, sem essa carência.
+registro entre a primeira chamada e a segunda; o limite de requisições é uma janela de tempo,
+conferida na hora, sem essa carência; e o provisionamento **zera** o gasto da chave de demonstração a
+cada subida, para o roteiro começar sempre do mesmo ponto — se você já rodou este roteiro uma vez,
+`docker compose up -d --wait` de novo devolve a chave ao estado inicial.
 
 ## Fluxos
 
@@ -617,3 +620,4 @@ arquivos gerados pelos roteiros, sem edição posterior:
 | `mr7-troca.txt` | a troca do modelo físico de uma capacidade: só config do gateway + restart do gateway, com o serviço `app` intacto |
 | `mr7-mes.txt` | o relatório do mês inteiro (5.000 tickets) e as chamadas `topics` que o produziram, registradas em `/admin/calls` |
 | `mr8-verificacao-clone-limpo.txt` | a verificação final: clone do fork, `cp .env.example .env`, `docker compose up -d --build --wait` (41 s), saúde `200`, a suíte (22 testes) e a reprodução dos dois CSVs de métrica |
+| `mr9-governanca.txt` | a reentrada com a chave de demonstração já gasta: uma chamada que consome acima do teto e a subida seguinte, com `up --wait` saindo com `0` e o serviço de chaves com `Exited (0)` |
