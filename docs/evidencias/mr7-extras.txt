@@ -1,0 +1,32 @@
+### 1. As chamadas da tarefa topics registradas em /admin/calls (JSON)
+  registros devolvidos: 0 | com task=topics: 0
+  por modelo: {}
+  (a tarefa do mes inteiro faz 34 chamadas de 150 tickets: 34 lotes)
+
+### 2. F2 com o primario em midstream_error: evento error no meio do stream
+  status HTTP: 200 | Content-Type: text/event-stream; charset=utf-8
+  151 quadros de texto antes da queda; eventos declarados: ['event: error']
+  os ultimos quadros do fluxo (a queda, em 8.0s):
+    data: {"ticket_id": "TK-00042", "message": "A geração foi interrompida no meio; o texto acima pode estar incompleto"}
+    
+  (nada depois do erro: nenhum evento end)
+
+### 3. Troca do modelo fisico de uma capacidade: so o gateway muda
+  app StartedAt antes: 2026-12-23T18:37:27.621233074Z
+  !! nao encontrei o bloco do primario da classificacao; troca nao feita
+
+### 5. Primario em error_500: tentativas no primario, sucesso no destino equivalente
+  F1 (primario `openai/gpt-fake-large` fora): HTTP 200 em 3.76s {"ticket_id":"TK-00042","category":"delivery","priority":"high"}
+  registro de chamadas do cenario (do mais antigo para o mais novo):
+    openai gpt-fake-large classify 500
+    openai gpt-fake-large classify 500
+    anthropic claude-fake-large classify 200
+  F2 (primario `anthropic/claude-fake-large` fora, em trechos): HTTP 200 em 38.5s, 2424 caracteres (texto do equivalente), evento final: event: end
+  registro de chamadas do cenario (do mais antigo para o mais novo):
+    anthropic claude-fake-large suggest 500
+    anthropic claude-fake-large suggest 500
+    openai gpt-fake-large suggest 200
+
+### 6. Depois de tudo, o fluxo normal segue igual (as falhas e a troca foram revertidas)
+  F1: HTTP 200 em 1.29s {"ticket_id":"TK-00042","category":"delivery","priority":"high"}
+  registro: {"provider": "openai", "model": "gpt-fake-large", "task": "classify", "status": 200}

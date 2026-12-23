@@ -5,4 +5,4 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
-CMD ["pytest", "-q", "characterization"]
+CMD ["pytest", "-q", "-p", "no:cacheprovider", "characterization"]
