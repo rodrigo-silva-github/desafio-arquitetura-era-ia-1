@@ -77,15 +77,21 @@ uma segunda chamada logo em seguida **também passa** (o gasto ainda não chegou
 gasto alcança o banco, a recusa acontece como esperado:
 
 ```
-HTTP 429 {"error":{"message":"Budget has been exceeded! Key=demonstracao-orcamento ..., Current cost: 0.000295, Max budget: 0.0002","type":"budget_exceeded","code":"429"}}
+HTTP 429 {"error":{"message":"Budget has been exceeded! Key=demonstracao-orcamento ..., Current cost: 0.0001375, Max budget: 0.00013","type":"budget_exceeded","code":"429"}}
 ```
 
 O efeito exigido — requisição fora do limite recusada pelo gateway, antes de chegar ao provider —
 acontece; o que não é determinístico é o *momento* do registro. Resolução na nossa parte, sem desistir
-do efeito: o serviço `governanca-chaves` deixa a chave de demonstração **já acima do teto**
-(`POST /key/{chave}/reset_spend` com `reset_to` acima do `max_budget`, aplicado a cada subida), para
-que o roteiro do README seja determinístico em qualquer execução. Em uso real o gasto acumula
-naturalmente; só a chave de demonstração nasce acima do teto, e isso está declarado no README.
+do efeito: o serviço `governanca-chaves` **zera o gasto** da chave de demonstração a cada subida
+(`POST /key/{chave}/reset_spend` com `reset_to: 0.0`, aceito porque o valor é menor ou igual ao gasto
+corrente), de modo que a chave nasce zerada e o roteiro do README fica determinístico: a primeira
+chamada passa (200) e consome acima do teto, o roteiro espera o registro (~3 s) e a segunda é recusada.
+
+Duas consequências medidas da escolha: o gasto zerado vale para a próxima subida — o registro
+assíncrono de uma chamada anterior pode chegar ao banco depois do reset; e o provisionamento é
+idempotente, inclusive nesse cenário: subir de novo com a chave já gasta continua subindo, com o
+serviço saindo com `0` (evidência em `docs/evidencias/mr9-governanca.txt`). Zerar é o caminho seguro:
+pedir um `reset_to` **acima** do gasto corrente é recusado pelo gateway e derrubaria a subida.
 
 O limite de requisições não tem esse problema: é uma janela de tempo conferida na hora — a segunda
 chamada no mesmo minuto devolve `429` com `Limit type: requests`, e nenhuma das chamadas recusadas
@@ -93,9 +99,13 @@ chamada no mesmo minuto devolve `429` com `Limit type: requests`, e nenhuma das 
 
 ## Evidência
 
-- Log do serviço de chaves (`docker compose logs governanca-chaves`): as três chaves criadas.
+- Log do serviço de chaves (`docker compose logs governanca-chaves`): as três chaves criadas (e, nas
+  subidas seguintes, reconciliadas, com o gasto da chave de demonstração zerado).
 - `GET /key/list` no gateway: as três chaves com `max_budget`/`budget_duration`, `rpm_limit` e os
   modelos permitidos.
 - Roteiro de governança do README: com a chave de orçamento, a segunda chamada é recusada; com a
   chave de limite (rpm = 1), a segunda chamada no mesmo minuto é recusada — e em nenhum dos dois
   casos a contagem de chamadas em `/admin/calls` aumenta.
+- Reentrada com o gasto já registrado (`docs/evidencias/mr9-governanca.txt`): uma chamada com a chave
+  de demonstração, e uma subida em seguida — `docker compose up -d --wait` sai com `0`,
+  `governanca-chaves` sai com `Exited (0)` e a aplicação continua respondendo (`health` 200).
