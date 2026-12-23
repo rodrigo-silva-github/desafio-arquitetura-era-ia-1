@@ -18,6 +18,12 @@ services:
   app:
     build: ./app
     env_file: .env
+    environment:
+      # A aplicacao fala com o gateway, com uma chave do proprio gateway. As chaves
+      # dos provedores ainda chegam por env_file apenas enquanto a migracao nao
+      # termina: a `v2-decoupled` remove o env_file daqui.
+      GATEWAY_URL: http://gateway:4000
+      GATEWAY_API_KEY: ${GATEWAY_API_KEY}
     volumes:
       - ./data:/data:ro
     healthcheck:
@@ -27,6 +33,8 @@ services:
       retries: 20
     depends_on:
       provider-fake:
+        condition: service_healthy
+      gateway:
         condition: service_healthy
 
   # Suite de caracterizacao: sobe sob demanda (profiles) e nao entra no `up`.
@@ -44,3 +52,22 @@ services:
         condition: service_healthy
       edge:
         condition: service_started
+
+  # AI Gateway: a aplicacao pede capacidades logicas e este servico decide o
+  # provedor e o modelo fisico. E o unico lugar que recebe as chaves dos provedores.
+  gateway:
+    image: ghcr.io/berriai/litellm:v1.102.1
+    command: ["--config", "/app/config.yaml", "--port", "4000", "--host", "0.0.0.0"]
+    env_file: .env
+    volumes:
+      - ./gateway/config.yaml:/app/config.yaml:ro
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness')"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      provider-fake:
+        condition: service_healthy
