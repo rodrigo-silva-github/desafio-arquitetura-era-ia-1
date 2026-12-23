@@ -86,10 +86,10 @@
      openai gpt-fake-large classify 504
      anthropic claude-fake-large classify 200
 
-### CENARIO 6 - governanca: orcamento (chave com teto de US$ 0,00013, uma chamada custa 0,0001375)
-  1a chamada: HTTP 200 em 1.54s | chamadas ao provider: 1
+### CENARIO 6 - governanca: orcamento (chave com teto de US$ 0,00012, uma chamada custa 0,000125)
+  1a chamada: HTTP 200 em 1.13s | chamadas ao provider: 1
   (o gateway grava o gasto de forma assincrona; o roteiro espera o registro chegar)
-  2a chamada: HTTP 429 | {"error":{"message":"Budget has been exceeded! Key=demonstracao-orcamento (sk-...fake) Current cost: 0.00013749999999999125, Max budget: 0.00013","type":"budget_exceeded","param":null,"code"
+  2a chamada: HTTP 429 | {"error":{"message":"Budget has been exceeded! Key=demonstracao-orcamento (sk-...fake) Current cost: 0.000125000000000009, Max budget: 0.00012","type":"budget_exceeded","param":null,"code"
   chamadas ao provider depois da recusa: 1 (a recusada nao chegou la)
 
 ### CENARIO 7 - governanca: limite de requisicoes (chave com rpm = 1)

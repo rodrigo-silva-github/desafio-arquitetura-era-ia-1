@@ -2,7 +2,7 @@
 demonstracao-orcamento spend=0
 demonstracao-limite spend=0.000285
 
-### 2. uma chamada com a chave de demonstracao (gasta 0,0001375)
+### 2. uma chamada com a chave de demonstracao (gasta 0,000125)
   status: 200
   (o gateway grava o gasto de forma assincrona; esperando 5s)
 demonstracao-orcamento spend=0
@@ -51,14 +51,14 @@ governanca-chaves Exited (0) 1 second ago
 governanca-chaves-1  | governanca de chaves aplicada
 governanca-chaves-1  | chave ja existia, reconciliada: aplicacao-helpdesk
 governanca-chaves-1  | chave ja existia, reconciliada: demonstracao-orcamento
-governanca-chaves-1  | gasto de demonstracao-orcamento zerado (teto 0.00013)
+governanca-chaves-1  | gasto de demonstracao-orcamento zerado (teto 0.00012)
 governanca-chaves-1  | chave ja existia, reconciliada: demonstracao-limite
 governanca-chaves-1  | governanca de chaves aplicada
        key_alias        | max_budget | rpm_limit |   spend   
 ------------------------+------------+-----------+-----------
  aplicacao-helpdesk     |         50 |           |         0
  demonstracao-limite    |            |         1 |  0.000285
- demonstracao-orcamento |    0.00013 |           | 0.0001375
+ demonstracao-orcamento |    0.00012 |           | 0.000125
 (3 rows)
 
 

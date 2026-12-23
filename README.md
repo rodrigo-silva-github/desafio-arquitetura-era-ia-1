@@ -361,7 +361,7 @@ manual — ver o roteiro de governança):
 | Chave (`key_alias`) | Uso | Modelos permitidos | Orçamento | Limite de requisições |
 |---|---|---|---|---|
 | `aplicacao-helpdesk` | a aplicação (`GATEWAY_API_KEY`) | as quatro capacidades | US$ 50 / 30 dias | — |
-| `demonstracao-orcamento` | roteiro de orçamento | `classificacao-ticket` | US$ 0,0002 / 30 dias | — |
+| `demonstracao-orcamento` | roteiro de orçamento | `classificacao-ticket` | US$ 0,00012 / 30 dias | — |
 | `demonstracao-limite` | roteiro de limite | `classificacao-ticket` | — | 1 req/min |
 
 ## Tabela de fallback
@@ -404,24 +404,24 @@ $ docker compose exec -T postgres psql -U gateway -d gateway -c \
        key_alias        |                                  models                                  | max_budget | budget_duration | rpm_limit |   spend
 ------------------------+--------------------------------------------------------------------------+------------+-----------------+-----------+-----------
  aplicacao-helpdesk     | {classificacao-ticket,sugestao-resposta,relatorio-temas,extracao-pedido} |         50 | 30d             |           |         0
- demonstracao-limite    | {classificacao-ticket}                                                   |            |                 |         1 | 0.000285
- demonstracao-orcamento | {classificacao-ticket}                                                   |    0.00013 | 30d             |           |         0
+ demonstracao-limite    | {classificacao-ticket}                                                   |            |                 |         1 | 0.00041
+ demonstracao-orcamento | {classificacao-ticket}                                                   |    0.00012 | 30d             |           |         0
 ```
 
-**Orçamento.** A chave `demonstracao-orcamento` tem teto de US$ 0,00013, e uma classificação custa
-US$ 0,0001375 (preços do `provider-fake`). O roteiro:
+**Orçamento.** A chave `demonstracao-orcamento` tem teto de US$ 0,00012, e uma classificação custa
+US$ 0,000125 (preços do `provider-fake`). O roteiro:
 
 ```
 $ export M="Authorization: Bearer $LITELLM_MASTER_KEY"
 $ curl -s -H "Authorization: Bearer $GOVERNANCE_BUDGET_KEY" -H 'Content-Type: application/json' \
     -d '{"model":"classificacao-ticket","messages":[{"role":"user","content":"TASK: classify\npedido"}]}' \
     localhost:4000/v1/chat/completions -o /dev/null -w '1a chamada: %{http_code}\n'
-1a chamada: 200                      # passou e consumiu 0,0001375, acima do teto
+1a chamada: 200                      # passou e consumiu 0,000125, acima do teto
 $ sleep 6                            # o gateway grava o gasto de forma assíncrona (medido: ~3 s)
 $ curl -s -H "Authorization: Bearer $GOVERNANCE_BUDGET_KEY" -H 'Content-Type: application/json' \
     -d '{"model":"classificacao-ticket","messages":[{"role":"user","content":"TASK: classify\npedido"}]}' \
     localhost:4000/v1/chat/completions
-{"error":{"message":"Budget has been exceeded! Key=demonstracao-orcamento (sk-...fake) Current cost: 0.0001375, Max budget: 0.00013","type":"budget_exceeded","code":"429"}}
+{"error":{"message":"Budget has been exceeded! Key=demonstracao-orcamento (sk-...fake) Current cost: 0.000125, Max budget: 0.00012","type":"budget_exceeded","code":"429"}}
 ```
 
 **Limite de requisições.** A chave `demonstracao-limite` aceita uma requisição por minuto:

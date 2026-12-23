@@ -63,13 +63,13 @@ def chaves_desejadas() -> list[dict]:
         },
         {
             # Chave de demonstracao do orcamento: cabe menos que uma unica chamada
-            # (0,0001375). O provisionamento zera o gasto dela a cada subida (zerar_gasto),
+            # (0,000125). O provisionamento zera o gasto dela a cada subida (zerar_gasto),
             # porque o gateway grava o gasto de forma assincrona e a recusa dependeria do
             # momento do registro. Ver o ADR 0002.
             "key": os.environ["GOVERNANCE_BUDGET_KEY"],
             "key_alias": "demonstracao-orcamento",
             "models": ["classificacao-ticket"],
-            "max_budget": float(os.environ.get("ORCAMENTO_DEMO_USD", "0.00013")),
+            "max_budget": float(os.environ.get("ORCAMENTO_DEMO_USD", "0.00012")),
             "budget_duration": "30d",
             "zerar_gasto": True,
         },

@@ -2,7 +2,7 @@
 
 - Status: aceita
 - Data: 2026-12-23
-- Nivel: software
+- Nível: software
 
 _(Numeracao dos ADRs por ordem de criacao; o conjunto completo e mapeado no README.)_
 

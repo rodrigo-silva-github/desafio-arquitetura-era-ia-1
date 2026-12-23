@@ -77,7 +77,7 @@ uma segunda chamada logo em seguida **também passa** (o gasto ainda não chegou
 gasto alcança o banco, a recusa acontece como esperado:
 
 ```
-HTTP 429 {"error":{"message":"Budget has been exceeded! Key=demonstracao-orcamento ..., Current cost: 0.0001375, Max budget: 0.00013","type":"budget_exceeded","code":"429"}}
+HTTP 429 {"error":{"message":"Budget has been exceeded! Key=demonstracao-orcamento ..., Current cost: 0.000125, Max budget: 0.00012","type":"budget_exceeded","code":"429"}}
 ```
 
 O efeito exigido — requisição fora do limite recusada pelo gateway, antes de chegar ao provider —
