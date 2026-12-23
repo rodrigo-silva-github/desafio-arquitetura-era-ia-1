@@ -28,3 +28,19 @@ services:
     depends_on:
       provider-fake:
         condition: service_healthy
+
+  # Suite de caracterizacao: sobe sob demanda (profiles) e nao entra no `up`.
+  # Um unico comando, contra a aplicacao do compose: docker compose run --rm tests
+  tests:
+    build: ./tests
+    profiles: ["tests"]
+    environment:
+      BASE_URL: http://edge:80
+      PROVIDER_ADMIN_URL: http://provider-fake:8090
+    depends_on:
+      provider-fake:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+      edge:
+        condition: service_started

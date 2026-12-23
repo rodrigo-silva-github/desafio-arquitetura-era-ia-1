@@ -165,7 +165,14 @@ docker compose up -d --build --wait
 curl -s localhost:8000/health
 ```
 
-*(em construção)* — testes de caracterização e script de métrica entram nos MRs 2 e 3.
+Com o ambiente no ar, a suíte de caracterização roda com um único comando, contra a aplicação do
+compose, pela borda:
+
+```
+docker compose run --rm tests
+```
+
+O script de métrica entra no MR3.
 
 ## Métrica
 
