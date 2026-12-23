@@ -6,3 +6,6 @@ __pycache__/
 
 # Arquivo de contexto local (enunciado colado), não versionado
 desafio
+
+# checkouts temporarios para medir as tags
+.worktrees/
