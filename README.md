@@ -172,11 +172,65 @@ compose, pela borda:
 docker compose run --rm tests
 ```
 
-O script de métrica entra no MR3.
+O script de métrica (MR3) recebe a pasta `app/helpdesk/` de qualquer checkout e grava
+`metrics/results/<nome>.csv` (cabeçalho `component,ca,ce,i,a,d`) e o gráfico A × I:
+
+```
+docker build -t helpdesk-metrics metrics
+docker run --rm -v "$PWD:/repo" -w /repo helpdesk-metrics \
+  python metrics/coupling.py app/helpdesk --name main
+```
+
+Para medir uma tag, faça o checkout dela num worktree e aponte o script para lá:
+
+```
+git worktree add .worktrees/v1 v1-coupled
+docker run --rm -v "$PWD:/repo" -w /repo helpdesk-metrics \
+  python metrics/coupling.py .worktrees/v1/app/helpdesk --name v1-coupled
+```
+
+Sem Docker, `python3 metrics/coupling.py <caminho> --name <nome>` grava o CSV com a biblioteca
+padrão e avisa caso o matplotlib não esteja disponível para o gráfico.
 
 ## Métrica
 
-*(em construção)* — MR3.
+A régua é a do requisito 3 do desafio, fixa, e vive em `metrics/coupling.py`: componente é cada
+módulo `.py` de `app/helpdesk/` (exceto `__init__.py`), dependência é um import que resolve para
+outro componente, `I = Ce / (Ce + Ca)`, `A` = classes que herdam de `typing.Protocol` ou `abc.ABC`
+sobre o total de classes, `D = |A + I - 1|`. `A` conta apenas herança direta de `Protocol`/`ABC`
+(leitura literal da régua), o que está registrado no ADR da métrica.
+
+### v1-coupled — `/home/user/workspace/desafio-arquitetura-era-ia-1/metrics/results/v1-coupled.csv` e `.png`
+
+| componente | Ca | Ce | I | A | D |
+|---|---|---|---|---|---|
+| classification | 1 | 3 | 0,75 | 0,00 | 0,25 |
+| config | 6 | 0 | 0,00 | 0,00 | **1,00** |
+| extraction | 1 | 3 | 0,75 | 0,00 | 0,25 |
+| llm | 4 | 1 | 0,20 | 0,00 | **0,80** |
+| main | 0 | 5 | 1,00 | 0,00 | 0,00 |
+| report | 1 | 4 | 0,80 | 0,00 | 0,20 |
+| schemas | 5 | 0 | 0,00 | 0,00 | **1,00** |
+| suggestion | 1 | 3 | 0,75 | 0,00 | 0,25 |
+| tickets | 1 | 1 | 0,50 | 0,00 | 0,50 |
+
+Leitura — três componentes na zona de dor (`A < 0,5`, `I < 0,5` e `D ≥ 0,5`) e nenhuma classe
+abstrata em toda a aplicação:
+
+- **`llm` (D = 0,80)** é a dor real: é o ponto de instabilidade do sistema (I = 0,20, importado por
+  quatro features) e, ao mesmo tempo, o mais concreto de todos (A = 0). É onde a aplicação decide
+  provider, formato de API e credencial — exatamente onde a inversão de dependência vai entrar.
+- **`config` (D = 1,00)** e **`schemas` (D = 1,00)** caem na zona de dor pela fórmula por serem
+  estáveis e concretos (I = 0, A = 0): são tipos de valor e constantes que quase nunca mudam. Ficam
+  declarados no ADR da métrica como estáveis por natureza, com justificativa. Não são os
+  componentes que chamam o gateway nem componentes de feature.
+- `tickets` (I = 0,50, D = 0,50) fica exatamente no limite e não é zona de dor, porque a régua
+  exige `I < 0,5`.
+- `main` (I = 1,00) é o ponto de composição: instável de propósito, sem dependentes.
+
+### v2-decoupled e main
+
+*(em construção)* — MR5 e MR7.
 
 ## Tabela de capacidades
 
