@@ -1,0 +1,49 @@
+# Configuracao do AI Gateway (LiteLLM Proxy).
+#
+# A aplicacao nao conhece provedor nem modelo fisico: ela pede uma capacidade
+# logica pelo nome (model_name abaixo) e se autentica com uma chave do proprio
+# gateway. As chaves dos provedores existem apenas neste container, vindas do
+# .env pela raiz do compose — nenhum outro servico as recebe.
+#
+# Os precos por token sao os do README do provider simulado. Sem eles o gateway
+# calcularia custo zero para os modelos fake e nenhum orcamento estouraria.
+
+model_list:
+  # F1 - classificar ticket
+  - model_name: classificacao-ticket
+    litellm_params:
+      model: openai/gpt-fake-large
+      api_base: http://provider-fake:8090/openai/v1
+      api_key: os.environ/FAKE_OPENAI_KEY
+      input_cost_per_token: 0.0000025    # US$ 2,50 por 1M
+      output_cost_per_token: 0.00001     # US$ 10,00 por 1M
+
+  # F2 - sugerir resposta
+  - model_name: sugestao-resposta
+    litellm_params:
+      model: anthropic/claude-fake-large
+      api_base: http://provider-fake:8090/anthropic
+      api_key: os.environ/FAKE_ANTHROPIC_KEY
+      input_cost_per_token: 0.000003     # US$ 3,00 por 1M
+      output_cost_per_token: 0.000015    # US$ 15,00 por 1M
+
+  # F3 - relatorio de temas
+  - model_name: relatorio-temas
+    litellm_params:
+      model: anthropic/claude-fake-large
+      api_base: http://provider-fake:8090/anthropic
+      api_key: os.environ/FAKE_ANTHROPIC_KEY
+      input_cost_per_token: 0.000003
+      output_cost_per_token: 0.000015
+
+  # F4 - extrair dados do pedido
+  - model_name: extracao-pedido
+    litellm_params:
+      model: openai/gpt-fake-large
+      api_base: http://provider-fake:8090/openai/v1
+      api_key: os.environ/FAKE_OPENAI_KEY
+      input_cost_per_token: 0.0000025
+      output_cost_per_token: 0.00001
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
