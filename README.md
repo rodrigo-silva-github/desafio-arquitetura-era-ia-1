@@ -228,9 +228,34 @@ abstrata em toda a aplicação:
   exige `I < 0,5`.
 - `main` (I = 1,00) é o ponto de composição: instável de propósito, sem dependentes.
 
-### v2-decoupled e main
+### v2-decoupled — `metrics/results/v2-decoupled.csv` e `.png`
 
-*(em construção)* — MR5 e MR7.
+| componente | Ca | Ce | I | A | D |
+|---|---|---|---|---|---|
+| **adapters.gateway** | 1 | 1 | 0,50 | 0,00 | 0,50 |
+| classification | 1 | 3 | 0,75 | 0,00 | 0,25 |
+| config | 6 | 0 | 0,00 | 0,00 | **1,00** |
+| extraction | 1 | 3 | 0,75 | 0,00 | 0,25 |
+| main | 0 | 7 | 1,00 | 0,00 | 0,00 |
+| **ports** | 5 | 0 | 0,00 | 1,00 | 0,00 |
+| report | 1 | 4 | 0,80 | 0,00 | 0,20 |
+| schemas | 5 | 0 | 0,00 | 0,00 | **1,00** |
+| suggestion | 1 | 3 | 0,75 | 0,00 | 0,25 |
+| tickets | 1 | 1 | 0,50 | 0,00 | 0,50 |
+
+Leitura da diferença em relação à v1:
+
+- **`llm` deixou de existir** — era o componente com D = 0,80 e o único ponto que conhecia provedor,
+  formato de API e credencial de provedor.
+- **`ports` (A = 1,00, D = 0,00)** é a porta que as features consomem: abstrata e sem dependentes
+  instáveis (I = 0, Ca = 5).
+- **`adapters.gateway` (Ca = 1, I = 0,50, D = 0,50)** é o único componente que chama o gateway, e o
+  único que o importa é `main` — o ponto de composição. O `Ca = 1` é a prova de que ninguém de
+  feature o importa. Ele não está na zona de dor porque a régua exige `I < 0,5` (fica exatamente no
+  limite).
+- `config` perdeu chave, base URL de provedor e nome físico de modelo: virou configuração da
+  aplicação (nome lógico de cada capacidade, endereço do gateway), estável por natureza.
+- Na v2, nenhum componente está na zona de dor, exceto as exceções declaradas (`config` e `schemas`).
 
 ## Tabela de capacidades
 
@@ -246,7 +271,34 @@ abstrata em toda a aplicação:
 
 ## Troca de modelo
 
-*(em construção)* — MR4/MR5.
+O modelo físico por trás de uma capacidade lógica vive em `gateway/config.yaml`, no bloco
+`litellm_params` da capacidade. Para trocar:
+
+1. edite a capacidade em `gateway/config.yaml` (por exemplo, em `classificacao-ticket`, troque
+   `model: openai/gpt-fake-large` + `api_base: http://provider-fake:8090/openai/v1` +
+   `api_key: os.environ/FAKE_OPENAI_KEY` pelos equivalentes de `anthropic/claude-fake-large`, com os
+   preços da tabela do provider simulado);
+2. reinicie só o gateway: `docker compose restart gateway`;
+3. confirme na chamada seguinte:
+   `curl -s "localhost:8090/admin/calls?last=1"` mostra o novo modelo físico.
+
+Nada em `app/` é alterado, e o serviço `app` não é reconstruído nem reiniciado — `docker inspect`
+no container do `app` mantém o mesmo horário de início.
+
+Verificação feita em 23/12/2026 (`classificacao-ticket` de `gpt-fake-large` para `claude-fake-large`):
+
+```
+$ docker inspect --format '{{.State.StartedAt}}' $(docker compose ps -q app)
+2026-12-23T17:45:08.501940155Z          # antes da troca
+# edição de gateway/config.yaml + docker compose restart gateway
+$ curl -s -X POST localhost:8000/tickets/classification -H "Content-Type: application/json" \
+    -d '{"ticket_id":"TK-00042","text":"Meu pedido #481516 não chegou e já passou do prazo, urgente"}'
+status=200 total=1.869s {"ticket_id":"TK-00042","category":"delivery","priority":"high"}
+$ curl -s "localhost:8090/admin/calls?last=1"
+anthropic claude-fake-large classify 200
+$ docker inspect --format '{{.State.StartedAt}}' $(docker compose ps -q app)
+2026-12-23T17:45:08.501940155Z          # inalterado: o app não foi reiniciado
+```
 
 ## Roteiro de governança
 

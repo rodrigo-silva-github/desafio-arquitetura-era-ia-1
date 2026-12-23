@@ -1,7 +1,8 @@
-from . import config, llm
+from . import config
+from .ports import CapacidadeLLM
 from .schemas import ReplySuggestion, TicketInput
 
 
-def suggest(ticket: TicketInput) -> ReplySuggestion:
-    text = llm.call_anthropic(config.SUGGESTION_MODEL, "suggest", ticket.text)
+def suggest(ticket: TicketInput, llm: CapacidadeLLM) -> ReplySuggestion:
+    text = llm.gerar(config.SUGGESTION_CAPABILITY, "suggest", ticket.text)
     return ReplySuggestion(ticket_id=ticket.ticket_id, suggestion=text)
