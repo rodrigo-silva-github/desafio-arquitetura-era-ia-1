@@ -34,6 +34,10 @@ services:
         condition: service_healthy
       gateway:
         condition: service_healthy
+      # A aplicacao so atende depois que as chaves virtuais existem: o primeiro pedido
+      # nao pode chegar antes da governanca estar aplicada.
+      governanca-chaves:
+        condition: service_completed_successfully
 
   # Suite de caracterizacao: sobe sob demanda (profiles) e nao entra no `up`.
   # Um unico comando, contra a aplicacao do compose: docker compose run --rm tests
@@ -57,6 +61,10 @@ services:
     image: ghcr.io/berriai/litellm:v1.102.1
     command: ["--config", "/app/config.yaml", "--port", "4000", "--host", "0.0.0.0"]
     env_file: .env
+    environment:
+      # Banco do gateway: chaves virtuais e gasto acumulado por chave, que e o que
+      # permite orcamento e limite de requisicoes. Ver o ADR 0002.
+      DATABASE_URL: postgresql://gateway:${POSTGRES_PASSWORD}@postgres:5432/gateway
     volumes:
       - ./gateway/config.yaml:/app/config.yaml:ro
     ports:
@@ -69,3 +77,35 @@ services:
     depends_on:
       provider-fake:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  # Banco do gateway: guarda as chaves virtuais e o gasto acumulado por chave. Sem ele
+  # nao existe orcamento nem limite de requisicoes. Justificado no ADR 0002.
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: gateway
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: gateway
+    volumes:
+      - dados-gateway:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gateway -d gateway"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Cria as chaves virtuais (orcamento e limite) a partir do .env, sem passo manual, e sai.
+  # Justificado no ADR 0002.
+  governanca-chaves:
+    build: ./gateway/governanca
+    env_file: .env
+    environment:
+      GATEWAY_URL: http://gateway:4000
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+volumes:
+  dados-gateway:
