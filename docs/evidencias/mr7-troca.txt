@@ -1,0 +1,11 @@
+### Troca do modelo fisico da capacidade `classificacao-ticket` (so o gateway muda)
+  app StartedAt antes: 2026-12-23T18:37:27.621233074Z
+  1. editar gateway/config.yaml (bloco de `classificacao-ticket`: modelo, api_base, chave e precos)
+  2. docker compose restart gateway
+  3. F1 depois da troca: HTTP 200 em 1.40s {"ticket_id":"TK-00042","category":"delivery","priority":"high"}
+     registro em /admin/calls: {"provider": "anthropic", "model": "claude-fake-large", "task": "classify", "status": 200, "duration_ms": 1190}
+     app StartedAt depois: 2026-12-23T18:37:27.621233074Z
+     -> IGUAL (o servico app nao foi reiniciado nem reconstruido)
+  4. config.yaml restaurado; `git diff --stat gateway/config.yaml`: (sem diferenca)
+  5. F1 de volta ao normal: HTTP 200 {"ticket_id":"TK-00042","category":"delivery","priority":"high"}
+     registro: {"provider": "openai", "model": "gpt-fake-large", "task": "classify", "status": 200}

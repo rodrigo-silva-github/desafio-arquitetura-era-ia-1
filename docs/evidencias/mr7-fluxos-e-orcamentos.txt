@@ -1,0 +1,30 @@
+### LINHA DE BASE (provider no modo normal)
+  F1 classificacao: HTTP 200 em 1.79s (orcamento: ate 3 s) {"ticket_id":"TK-00042","category":"delivery","priority":"high"}
+  F2 sugestao em trechos: HTTP 200, primeiro pedaco em 1.35s (orcamento: ate 1,5 s; antes da metade dos 31.8s), 606 pedacos, 2424 caracteres, evento final: end
+  F3 aceite de um dia: HTTP 202 em 0.03s | Location /reports/topics/status/c4fdaee0 | Retry-After 5
+  F3 consulta de id inexistente: HTTP 404
+  F4 extracao: HTTP 200 em 1.12s {"ticket_id":"TK-00042","order_number":"#481516","product":null}
+
+### F3 - o pedido do mes inteiro (o 504 da v1)
+  aceite do mes: HTTP 202 em 0.09s (orcamento: ate 1 s) | consulta: /reports/topics/status/15cadd27
+  pronto depois de 336s: HTTP 303 para o resultado
+  relatorio completo: total_tickets=5000, 15 temas
+  /admin/calls: 0 chamadas `topics` da tarefa (ex.: -)
+
+### SO OS DOIS `large` FORA (error_500) - o fallback de produto
+  F1: HTTP 200 em 6.42s {"ticket_id":"TK-00042","category":"delivery","priority":"high"}
+  F4: HTTP 503 em 5.46s {"detail":"a capacidade extracao-pedido nao esta disponivel no gateway no momento"} (sem modelo fraco)
+  F2: HTTP 200, primeiro pedaco em 5.59s, 1066 caracteres (o `large` devolve 2.424), evento final end
+  F3: aceite HTTP 202 em 0.05s, pronto em 9s pelo `mini`: total_tickets=137, 15 temas
+
+### OS DOIS PROVIDERS INTEIROS EM error_500 (nenhuma requisicao pode terminar em 504)
+  F1: HTTP 503 em 9.25s (orcamento: erro explicito em ate 15 s) {"detail":"a capacidade classificacao-ticket nao esta disponivel no gateway no momento"}
+  F4: HTTP 503 em 6.10s {"detail":"a capacidade extracao-pedido nao esta disponivel no gateway no momento"}
+  F2: HTTP 503 em 9.23s | pedacos: None | erro: {"detail":"a capacidade sugestao-resposta nao esta disponivel no gateway no momento"}
+  F3: aceite HTTP 202 em 0.03s; estado `failed` em 8.7s (orcamento: visivel em ate 60 s) | message: a capacidade relatorio-temas nao esta disponivel no gateway no momento
+
+### PRIMARIO TRAVADO (modo timeout, 5 min) - tem de responder pelo equivalente
+  F1 com o primario travado: HTTP 200 em 10.31s (orcamento: ate 15 s) {"ticket_id":"TK-00042","category":"delivery","priority":"high"}
+  F2 com o primario travado: HTTP 200, primeiro pedaco em 10.75s, 2424 caracteres, evento final end
+
+### provider de volta ao modo normal

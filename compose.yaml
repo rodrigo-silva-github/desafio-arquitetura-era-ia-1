@@ -47,6 +47,11 @@ services:
     environment:
       BASE_URL: http://edge:80
       PROVIDER_ADMIN_URL: http://provider-fake:8090
+      # O diretorio da suite e montado do checkout: nada de deixar __pycache__ de root nele.
+      PYTHONDONTWRITEBYTECODE: "1"
+    # O codigo da suite vem do diretorio montado: o que esta no checkout e o que roda.
+    volumes:
+      - ./tests:/tests
     depends_on:
       provider-fake:
         condition: service_healthy

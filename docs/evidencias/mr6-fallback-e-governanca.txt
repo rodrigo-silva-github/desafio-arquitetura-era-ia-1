@@ -1,0 +1,101 @@
+
+### CENARIO 0 - modo normal (linha de base do contrato)
+  F1: HTTP 200 em 1.33s | {"ticket_id": "TK-00042", "category": "delivery", "priority": "high"}
+  F2: HTTP 200 em 16.02s | sugestao com 2424 caracteres
+  F3: HTTP 200 em 9.89s | 15 temas
+  F4: HTTP 200 em 1.14s | {"ticket_id": "TK-00042", "order_number": "#481516", "product": null}
+  chamadas ao provider neste cenario: 4
+     openai gpt-fake-large classify 200
+     anthropic claude-fake-large suggest 200
+     anthropic claude-fake-large topics 200
+     openai gpt-fake-large extract 200
+
+### CENARIO 1 - primario de F1 em error_500 -> tem de responder pelo equivalente
+  F1: HTTP 200 em 4.08s | {"ticket_id": "TK-00042", "category": "delivery", "priority": "high"}
+  chamadas ao provider neste cenario: 3
+     openai gpt-fake-large classify 500
+     openai gpt-fake-large classify 500
+     anthropic claude-fake-large classify 200
+
+### CENARIO 2 - primario de F2 em error_500 -> tem de responder pelo equivalente
+  F2: HTTP 200 em 19.24s | sugestao com 2424 caracteres
+  chamadas ao provider neste cenario: 3
+     anthropic claude-fake-large suggest 500
+     anthropic claude-fake-large suggest 500
+     openai gpt-fake-large suggest 200
+
+### CENARIO 3 - os dois large em error_500 -> fallback fraco onde a feature aceita
+  F1: HTTP 200 em 7.24s | {"ticket_id": "TK-00042", "category": "delivery", "priority": "high"}
+  F2: HTTP 200 em 7.44s | sugestao com 1066 caracteres
+  F3: HTTP 200 em 8.67s | 15 temas
+  F4: HTTP 503 em 6.09s | motivo: a capacidade extracao-pedido nao esta disponivel no gateway no mom
+  chamadas ao provider neste cenario: 19
+     openai gpt-fake-large classify 500
+     openai gpt-fake-large classify 500
+     anthropic claude-fake-large classify 500
+     anthropic claude-fake-large classify 500
+     openai gpt-fake-mini classify 200
+     anthropic claude-fake-large suggest 500
+     anthropic claude-fake-large suggest 500
+     openai gpt-fake-large suggest 500
+     openai gpt-fake-large suggest 500
+     anthropic claude-fake-mini suggest 200
+     anthropic claude-fake-large topics 500
+     anthropic claude-fake-large topics 500
+     openai gpt-fake-large topics 500
+     openai gpt-fake-large topics 500
+     anthropic claude-fake-mini topics 200
+     openai gpt-fake-large extract 500
+     openai gpt-fake-large extract 500
+     anthropic claude-fake-large extract 500
+     anthropic claude-fake-large extract 500
+
+### CENARIO 4 - os dois providers inteiros em error_500 -> falha explicita
+  F1: HTTP 503 em 8.10s | motivo: a capacidade classificacao-ticket nao esta disponivel no gateway n
+  F2: HTTP 503 em 9.09s | motivo: a capacidade sugestao-resposta nao esta disponivel no gateway no m
+  F3: HTTP 503 em 9.46s | motivo: a capacidade relatorio-temas nao esta disponivel no gateway no mom
+  F4: HTTP 503 em 6.59s | motivo: a capacidade extracao-pedido nao esta disponivel no gateway no mom
+  chamadas ao provider neste cenario: 22
+     openai gpt-fake-large classify 500
+     openai gpt-fake-large classify 500
+     anthropic claude-fake-large classify 500
+     anthropic claude-fake-large classify 500
+     openai gpt-fake-mini classify 500
+     openai gpt-fake-mini classify 500
+     anthropic claude-fake-large suggest 500
+     anthropic claude-fake-large suggest 500
+     openai gpt-fake-large suggest 500
+     openai gpt-fake-large suggest 500
+     anthropic claude-fake-mini suggest 500
+     anthropic claude-fake-mini suggest 500
+     anthropic claude-fake-large topics 500
+     anthropic claude-fake-large topics 500
+     openai gpt-fake-large topics 500
+     openai gpt-fake-large topics 500
+     anthropic claude-fake-mini topics 500
+     anthropic claude-fake-mini topics 500
+     openai gpt-fake-large extract 500
+     openai gpt-fake-large extract 500
+     anthropic claude-fake-large extract 500
+     anthropic claude-fake-large extract 500
+
+### CENARIO 5 - primario de F1 travado (timeout de 5 min) -> responder dentro do orcamento
+  F1: HTTP 200 em 10.21s | {"ticket_id": "TK-00042", "category": "delivery", "priority": "high"}
+  chamadas ao provider neste cenario: 3
+     openai gpt-fake-large classify 504
+     openai gpt-fake-large classify 504
+     anthropic claude-fake-large classify 200
+
+### CENARIO 6 - governanca: orcamento (chave com teto de US$ 0,00013, uma chamada custa 0,0001375)
+  1a chamada: HTTP 200 em 1.54s | chamadas ao provider: 1
+  (o gateway grava o gasto de forma assincrona; o roteiro espera o registro chegar)
+  2a chamada: HTTP 429 | {"error":{"message":"Budget has been exceeded! Key=demonstracao-orcamento (sk-...fake) Current cost: 0.00013749999999999125, Max budget: 0.00013","type":"budget_exceeded","param":null,"code"
+  chamadas ao provider depois da recusa: 1 (a recusada nao chegou la)
+
+### CENARIO 7 - governanca: limite de requisicoes (chave com rpm = 1)
+  1a chamada: HTTP 200 em 1.28s | chamadas ao provider: 1
+  2a chamada: HTTP 429 | {"error":{"message":"Rate limit exceeded for api_key: c30cea5d88a6af6b17790b7b72f4f8d9f3fbfa2d2b0d5de072166b3676944314. Limit type: requests. Current limit: 1, Remaining: 0. Limit resets at:
+  chamadas ao provider depois da recusa: 1 (a recusada nao chegou la)
+
+### CENARIO 8 - volta ao normal
+  chamadas registradas apos reset: 0

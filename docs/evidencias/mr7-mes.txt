@@ -1,0 +1,11 @@
+### Relatorio do mes inteiro: 0 chamadas registradas no inicio
+aceite: HTTP 202 em 0.06s (orcamento: ate 1 s) | Location /reports/topics/status/144692ea
+consulta de estado: HTTP 303 (340s depois do aceite)
+registros de chamadas desta tarefa: 34 | com task=topics: 34
+por modelo: {'anthropic/claude-fake-large': 34}
+tickets por lote (input_tokens de cada chamada, iguais): [2225, 6581, 6619, 6624, 6627, 6630, 6634, 6637, 6641, 6642, 6644, 6648, 6649, 6651, 6653, 6656, 6660, 6675, 6678, 6679, 6681, 6686, 6691, 6693, 6699, 6702, 6708, 6711, 6712, 6729]
+lotes = 34 -> 34 x 150 = 5100 tickets (o periodo tem 5.000)
+resultado entregue: total_tickets=5000, 15 temas
+primeiros temas: [('Atraso na entrega', 570), ('Pedido extraviado', 512), ('Problema no rastreio', 486), ('Troca por tamanho', 428), ('Arrependimento de compra', 419)]
+exemplo de registro cru:
+  {"provider": "anthropic", "model": "claude-fake-large", "task": "topics", "status": 200, "input_tokens": 2225, "output_tokens": 315, "duration_ms": 8677}

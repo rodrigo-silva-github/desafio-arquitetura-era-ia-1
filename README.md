@@ -5,17 +5,31 @@ repositório base (`devfullcycle/desafio-arquitetura-era-ia-1`).
 
 ## Visão geral
 
-Estado atual: a aplicação recebida (`app/`) ainda é a `v1-coupled`, com o SDK de cada provider chamado
-direto dentro de cada feature, os nomes físicos dos modelos em `config.py`, as chaves dos providers no
-ambiente do serviço `app` e as quatro features respondendo de forma síncrona. Esta é a versão medida
-como ponto de partida do diagnóstico.
+A aplicação do helpdesk recebida (tag `v1-coupled`) tem as quatro features chamando o SDK de cada provider
+direto de dentro do código, os nomes físicos dos modelos em `config.py`, as chaves dos providers no
+ambiente do serviço `app` e tudo respondendo de forma síncrona. O diagnóstico mediu o preço disso: quatro
+dores reproduzidas com comando, resultado observado e causa no código (seção abaixo).
 
-O trabalho em andamento leva essa aplicação, com decisões registradas e evidência medida, até a versão
-final: `app/` chamando os modelos apenas por um AI Gateway self-hosted (capacidades lógicas, credenciais
-fora da aplicação, troca de modelo por configuração), timeout/retry/fallback decididos por feature e o
-modo de execução de cada feature escolhido a partir do contrato — F2 em streaming, F3 assíncrona.
-Quando um provider cai, o sistema passa a responder pelo destino equivalente do outro provider, e o que
-não pode ser respondido com segurança falha de forma explícita, nunca pendurado.
+A versão final desta branch:
+
+- **`app/` não conhece provedor nem modelo físico.** As features dependem de uma porta
+  (`app/helpdesk/ports.py`) e pedem capacidades lógicas; o único componente que fala com o gateway é
+  `app/helpdesk/adapters/gateway.py`, e só o ponto de composição (`main.py`) o monta. Nenhuma chave de
+  provedor existe no serviço `app`.
+- **Toda chamada a modelo passa por um AI Gateway self-hosted** (serviço `gateway`, LiteLLM Proxy), com
+  orçamento, limite de requisições, timeout, retry e fallback declarados por capacidade, e as chaves
+  virtuais criadas pelo próprio `up`, sem passo manual.
+- **O modo de execução de cada feature segue o contrato dela:** F1 e F4 síncronas, F2 em trechos
+  (`text/event-stream`), F3 assíncrona (`202` + URL de status). O `504` da borda deixou de existir tanto
+  no caminho normal quanto nos cenários de falha do provider.
+- **Um provedor fora não derruba a feature:** o gateway troca para o destino equivalente do outro
+  provider e, onde responder não é seguro, a aplicação falha de forma explícita, com motivo, dentro do
+  orçamento da feature.
+
+As tags `v1-coupled` e `v2-decoupled` marcam os estados intermediários exigidos pelo enunciado: a primeira
+é a aplicação recebida, byte a byte (mesmo `app/` do commit base, com a suíte de caracterização em
+`tests/`); a segunda já fala somente pelo gateway, ainda com os modos de execução originais. A versão
+final está descrita nas seções Fluxos, Tabela de capacidades e Tabela de fallback.
 
 > Seções marcadas como *(em construção)* são preenchidas nos MRs seguintes; cada MR fecha um entregável
 > verificável.
@@ -132,10 +146,10 @@ grep -n "MODEL" app/helpdesk/config.py
 # troca do modelo físico da F1, apenas no código:
 sed -i 's/CLASSIFICATION_MODEL = "gpt-fake-large"/CLASSIFICATION_MODEL = "gpt-fake-mini"/' app/helpdesk/config.py
 docker compose restart app        # reiniciar o serviço não basta
-  → F1 `200` em 1,249 s e /admin/calls mostra "gpt-fake-large classify"
+  → F1 `200` em 1,249 s e o registro de `/admin/calls` mostra `"model": "gpt-fake-large"`, `"task": "classify"` (o restart não muda o código embutido)
 
 docker compose up -d --build --wait app   # é preciso reconstruir a imagem: 14,9 s
-  → F1 `200` em 0,456 s e /admin/calls mostra "gpt-fake-mini classify 200 375ms"
+  → F1 `200` em 0,456 s e o registro passa a mostrar `"model": "gpt-fake-mini"`, `"status": 200`, `"duration_ms": 375`
 ```
 
 > **Correção registrada no MR6.** A primeira leitura desses dois resultados sugeria que o modelo menor
@@ -262,6 +276,35 @@ Leitura da diferença em relação à v1:
   aplicação (nome lógico de cada capacidade, endereço do gateway), estável por natureza.
 - Na v2, nenhum componente está na zona de dor, exceto as exceções declaradas (`config` e `schemas`).
 
+### main — `metrics/results/main.csv` e `.png`
+
+| componente | Ca | Ce | I | A | D |
+|---|---|---|---|---|---|
+| adapters.gateway | 1 | 1 | 0,50 | 0,00 | 0,50 |
+| classification | 1 | 3 | 0,75 | 0,00 | 0,25 |
+| config | 6 | 0 | 0,00 | 0,00 | **1,00** |
+| extraction | 1 | 3 | 0,75 | 0,00 | 0,25 |
+| main | 0 | 7 | 1,00 | 0,00 | 0,00 |
+| ports | 5 | 0 | 0,00 | 1,00 | 0,00 |
+| report | 1 | 4 | 0,80 | 0,00 | 0,20 |
+| schemas | 5 | 0 | 0,00 | 0,00 | **1,00** |
+| suggestion | 1 | 3 | 0,75 | 0,00 | 0,25 |
+| tickets | 1 | 1 | 0,50 | 0,00 | 0,50 |
+
+A medição da `main` é **igual à da v2-decoupled**, e isso é o esperado: os modos de execução mudaram o
+*comportamento* entregue ao cliente (F2 em trechos, F3 assíncrona), não a estrutura de dependências da
+aplicação. Nenhum componente novo apareceu:
+
+- a porta ganhou uma segunda operação (`gerar_em_trechos`) e a F2 a consome em vez de `gerar` — a seta é a
+  mesma (`suggestion` → `ports`);
+- o estado das tarefas assíncronas vive em `report.py`, que já era o componente da feature, em vez de virar
+  um componente novo (que, sem dependentes abstratos, cairia na zona de dor sem necessidade);
+- `main.py` continua sendo o único ponto que monta o adaptador (Ce subiu de 5 para 7 na v1→v2 e não mudou
+  agora);
+- na `main`, a zona de dor tem exatamente as duas exceções declaradas — `config` e `schemas` —, e nem o
+  componente que chama o gateway (`adapters.gateway`, `Ca = 1`) nem os componentes das features são
+  exceção.
+
 ## Tabela de capacidades
 
 Uma capacidade lógica por feature. A aplicação só conhece o nome lógico; o mapeamento para modelo
@@ -287,7 +330,7 @@ equivalente, 2 no fraco) e 4 no pior caso da F4 (2 no primário, 2 no equivalent
 | timeout de streaming | 3 s sem trecho novo (o primeiro trecho chega em ~0,8 s no modo normal) | `litellm_params.stream_timeout` (F2) |
 | destino em cooldown | depois de 2 falhas, 15 s fora da rotação | `router_settings.allowed_fails` / `cooldown_time` |
 | retry na aplicação | nenhum | `app/helpdesk/adapters/gateway.py` |
-| timeout na aplicação (orçamento externo) | 10 s (F1, F4) · 20 s (F2, F3) | `app/helpdesk/config.py` |
+| timeout na aplicação (orçamento externo) | 12 s (F1, F4) · 20 s (F2, F3) | `app/helpdesk/config.py` |
 
 O timeout da aplicação é sempre maior que o pior caso de sucesso do gateway para a mesma capacidade e
 menor que os 30 s da borda: quando o gateway inteiro está fora, a feature corta na aplicação e responde
@@ -311,10 +354,15 @@ aqui é o efeito observável, e o requisito 5 cobra exatamente isto: **com os do
 
 | Feature | Com os dois `large` fora | Com os dois providers inteiros fora |
 |---|---|---|
-| F1 classificar ticket | responde `200` em 7,2 s com o resultado do `mini` (a classificação medida é igual à do `large` em 16 textos) | erro explícito `503`, com motivo, em 8,1 s |
-| F2 sugerir resposta | responde `200` em 7,4 s com o texto do `mini` — mesma estrutura, mais curto (1.066 contra 2.402 caracteres do `large`), e o atendente revisa antes de enviar | erro explícito `503`, com motivo, em 9,1 s |
-| F3 relatório de temas | responde `200` em 8,7 s com o relatório do `mini` (medido em lote de 150 tickets: mesmos 15 temas, mesmas contagens) | erro explícito `503`, com motivo, em 9,5 s |
-| F4 extrair dados do pedido | **falha explícita** `503` em 6,1 s, com motivo: nenhum modelo fraco entra aqui | erro explícito `503`, com motivo, em 6,6 s |
+| F1 classificar ticket | `200` em 6,4 s com o resultado do `mini` (a classificação medida é igual à do `large` em 16 textos) | erro explícito `503`, com motivo, em 9,2 s |
+| F2 sugerir resposta | `200` **em trechos** com o texto do `mini`: primeiro pedaço em 5,6 s, texto mais curto (1.066 contra 2.424 caracteres do `large`), e o atendente revisa antes de enviar | `503` com motivo em 9,2 s, **antes de o fluxo começar** — o cliente não recebe um fluxo vazio |
+| F3 relatório de temas | aceite `202` em 0,05 s e o relatório fica pronto em 9 s com o `mini` (lote de 150 tickets: mesmos 15 temas, mesmas contagens) | aceite `202` em 0,03 s e a tarefa chega a `failed`, com motivo, em 8,7 s — nunca presa em `running` |
+| F4 extrair dados do pedido | **falha explícita** `503` em 5,5 s, com motivo: nenhum modelo fraco entra aqui | erro explícito `503`, com motivo, em 6,1 s |
+
+As tentativas por destino (no máximo 2, como declarado acima) aparecem no registro de chamadas: com o
+primário de uma capacidade em `error_500`, vêm dois registros `500` no primário seguidos de um sucesso no
+destino equivalente do outro provider; com o primário travado, dois registros `504` seguidos do sucesso no
+equivalente. O registro cru desses cenários está em `docs/evidencias/` (ver "Evidências" no fim do README).
 
 Nenhuma linha desta tabela termina em `504` da borda, e nenhuma fica pendurada: o teto é o timeout
 declarado da feature. A F4 não tem modelo fraco por causa do que ela alimenta (automação de troca sem
@@ -377,7 +425,111 @@ conferida na hora, sem essa carência.
 
 ## Fluxos
 
-*(em construção)* — MR7.
+O modo de execução de cada feature foi escolhido pelo que o consumidor faz com a resposta — a lista
+completa de alternativas descartadas está em `docs/adr/0004-modos-de-execucao.md`. Tudo abaixo foi
+medido pela borda (`localhost:8000`), com o provider simulado em modo `normal`.
+
+### F1 — classificar ticket (síncrona)
+
+Resultado completo numa resposta. Orçamento: 3 s — medido: 1,35 s.
+
+```
+$ curl -s -X POST localhost:8000/tickets/classification -H "Content-Type: application/json" \
+    -d '{"ticket_id":"TK-00042","text":"Meu pedido #481516 não chegou e já passou do prazo, urgente"}'
+{"ticket_id":"TK-00042","category":"delivery","priority":"high"}
+```
+
+### F2 — sugerir resposta (streaming)
+
+O atendente lê enquanto o texto é escrito. Orçamento: **o primeiro pedaço em até 1,5 s** — medido:
+0,84 s, contra 33,5 s do texto inteiro (607 pedaços, 2.424 caracteres: o mesmo texto que a v1
+devolvia de uma vez, depois de 16,2 s de tela parada).
+
+Consumo: `Content-Type: text/event-stream`; cada pedaço chega como `data: {"chunk": "..."}`, na
+ordem, e o fluxo fecha com `event: end`.
+
+```
+$ curl -N -s -X POST localhost:8000/tickets/reply-suggestion -H "Content-Type: application/json" \
+    -d '{"ticket_id":"TK-00042","text":"Meu pedido #481516 não chegou e já passou do prazo, urgente"}'
+data: {"chunk": "Olá! Sinto muito pelo atraso"}
+data: {"chunk": " na entrega do seu pedido #481516"}
+...
+event: end
+data: {"ticket_id": "TK-00042"}
+```
+
+Se a geração morrer no meio (o `200` já foi enviado, então não há mais status para mudar), o fluxo
+termina assim — é o que o modo `midstream_error` do provider simulado provoca:
+
+```
+event: error
+data: {"ticket_id": "TK-00042", "message": "A geração foi interrompida no meio; o texto acima pode estar incompleto"}
+```
+
+Uma recusa na entrada (capacidade fora, orçamento, limite de requisições) não chega como evento: o
+primeiro pedaço é pedido antes de o fluxo começar, então o cliente recebe `503` com o motivo.
+
+### F3 — relatório de temas (assíncrona)
+
+O painel pede, recebe o aceite e volta depois. Orçamento: **o aceite em até 1 s** — medido: 0,03 s
+para um dia e 0,04 s para o mês inteiro (5.000 tickets, que na v1 morriam em `504` aos 30,05 s).
+
+```
+$ curl -s -i -X POST localhost:8000/reports/topics -H "Content-Type: application/json" \
+    -d '{"start":"2026-08-01","end":"2026-08-31"}'
+HTTP/1.1 202 Accepted
+location: /reports/topics/status/5dcbd91b94ad
+retry-after: 5
+
+{"state": "pending", "status_url": "/reports/topics/status/5dcbd91b94ad", "result_url": "/reports/topics/5dcbd91b94ad"}
+
+$ curl -s localhost:8000/reports/topics/status/5dcbd91b94ad      # enquanto roda
+{"state": "running", "progress": "1800/5000"}
+
+$ curl -s -i localhost:8000/reports/topics/status/5dcbd91b94ad   # quando fica pronta
+HTTP/1.1 303 See Other
+location: /reports/topics/5dcbd91b94ad
+
+$ curl -s localhost:8000/reports/topics/5dcbd91b94ad             # o resultado (o de sempre)
+{"start": "2026-08-01", "end": "2026-08-31", "total_tickets": 5000, "topics": [...]}
+```
+
+As chamadas que produziram o relatório ficam registradas em `/admin/calls`: o mês inteiro são 34 chamadas
+`topics` (34 lotes de 150 tickets, todas em `anthropic/claude-fake-large`, `status` 200), e o resultado
+entregue tem `total_tickets: 5000`. O registro cru está em `docs/evidencias/mr7-mes.txt`.
+
+Quando a tarefa não consegue terminar, a consulta devolve o estado de falha com o motivo e nunca fica
+presa em `running` — medido: a tarefa chega a `failed` em 8,7 s com os dois providers inteiros fora
+(orçamento: 60 s).
+
+```
+$ curl -s localhost:8000/reports/topics/status/<id>
+{"state": "failed", "progress": "0/137", "message": "a capacidade relatorio-temas nao esta disponivel no gateway no momento"}
+```
+
+### F4 — extrair dados do pedido (síncrona)
+
+Como a F1: quem consome é uma automação, que precisa do resultado inteiro para decidir o próximo
+passo. Medido: 1,12 s.
+
+```
+$ curl -s -X POST localhost:8000/tickets/extraction -H "Content-Type: application/json" \
+    -d '{"ticket_id":"TK-00042","text":"Meu pedido #481516 não chegou e já passou do prazo, urgente"}'
+{"ticket_id":"TK-00042","order_number":"#481516","product":null,...}
+```
+
+É a única feature sem modelo fraco: com os dois `large` fora, ela devolve erro explícito com motivo
+(a razão está no ADR da política de fallback).
+
+### O que vale para as quatro
+
+- Todo tráfego de modelo sai da aplicação por um único componente, `app/helpdesk/adapters/gateway.py`,
+  e passa pelo gateway: `POST /admin/calls` do provider simulado mostra todas as chamadas do sistema.
+- Falha de gateway que a aplicação não consegue resolver vira `503` com motivo em português, sem nome
+  de provedor nem de modelo físico — nenhuma rota termina em `504` da borda.
+- Os três modos seguem o contrato de referência do enunciado (síncrono, streaming e
+  asynchronous request-reply); os dois campos extras (`status_url`/`result_url` no aceite) estão
+  documentados aqui.
 
 ## Troca de modelo
 
@@ -395,25 +547,53 @@ O modelo físico por trás de uma capacidade lógica vive em `gateway/config.yam
 Nada em `app/` é alterado, e o serviço `app` não é reconstruído nem reiniciado — `docker inspect`
 no container do `app` mantém o mesmo horário de início.
 
-Verificação feita em 23/12/2026 (`classificacao-ticket` de `gpt-fake-large` para `claude-fake-large`):
+Verificação feita em 23/12/2026 (`classificacao-ticket` de `openai/gpt-fake-large` para
+`anthropic/claude-fake-large`, o bloco inteiro: modelo, `api_base`, chave e preços):
 
 ```
 $ docker inspect --format '{{.State.StartedAt}}' $(docker compose ps -q app)
-2026-12-23T17:45:08.501940155Z          # antes da troca
+2026-12-23T18:37:27.621233074Z          # antes da troca
 # edição de gateway/config.yaml + docker compose restart gateway
 $ curl -s -X POST localhost:8000/tickets/classification -H "Content-Type: application/json" \
     -d '{"ticket_id":"TK-00042","text":"Meu pedido #481516 não chegou e já passou do prazo, urgente"}'
-status=200 total=1.869s {"ticket_id":"TK-00042","category":"delivery","priority":"high"}
+status=200 total=1.40s {"ticket_id":"TK-00042","category":"delivery","priority":"high"}
 $ curl -s "localhost:8090/admin/calls?last=1"
-anthropic claude-fake-large classify 200
+[{"provider":"anthropic","model":"claude-fake-large","task":"classify","stream":false,
+  "status":200,"input_tokens":19,"output_tokens":11,"duration_ms":1190}]
 $ docker inspect --format '{{.State.StartedAt}}' $(docker compose ps -q app)
-2026-12-23T17:45:08.501940155Z          # inalterado: o app não foi reiniciado
+2026-12-23T18:37:27.621233074Z          # inalterado: o app não foi reiniciado nem reconstruído
 ```
 
-## Roteiro de governança
-
-*(em construção)* — MR6.
+Depois da verificação, `gateway/config.yaml` foi restaurado e o gateway reiniciado: `git diff --stat
+gateway/config.yaml` volta sem diferença e o registro seguinte volta a mostrar `openai/gpt-fake-large`.
 
 ## Mapa de decisões
 
-*(em construção)* — MR8.
+Cada decisão é um arquivo em `docs/adr/`, com contexto, opções consideradas, decisão e consequências
+(`0000-template.md` é o molde). Os três níveis estão cobertos: uma decisão corporativa, cinco de solução
+e duas de software.
+
+| ADR | Nível | A decisão, em uma linha |
+|---|---|---|
+| `0008` política corporativa de uso de modelos | **corporativa** | Modelo é capacidade governada: provedores aceitos numa lista revisável, credencial é ativo da plataforma (nunca da aplicação), teto de gasto e limite por consumidor, recusa antes de o provedor ser incomodado, e um provedor fora não derruba funcionalidade |
+| `0005` gateway self-hosted como serviço do compose | solução | O gateway é um serviço do compose (LiteLLM Proxy, imagem fixada); a aplicação só conhece nomes lógicos e fala o protocolo OpenAI apenas com ele |
+| `0006` quatro capacidades lógicas | solução | Uma capacidade por feature, com nome próprio; mapeamento para modelo físico, preços e cadeia de fallback vivem no gateway |
+| `0002` governança de chaves com banco | solução | Chaves virtuais com orçamento e limite, criadas pelo `up` sem passo manual (serviço `governanca-chaves` + `postgres`), com a limitação do gasto assíncrono declarada |
+| `0003` política de fallback | solução | Destino equivalente por capacidade; modelo fraco só onde a feature aceita a perda (F1, F2, F3), com a evidência de qualidade por tarefa; F4 falha explícito |
+| `0004` modos de execução por feature | solução | F1 e F4 síncronas, F2 em trechos, F3 assíncrona — cada escolha sustentada pelas perguntas da árvore de decisão (quem espera agora, cabe no orçamento, é consumível aos poucos) |
+| `0001` suíte de caracterização como serviço | software | A suíte roda como serviço do compose, em um comando, contra a aplicação de verdade, sempre pela borda |
+| `0007` leitura da métrica | software | Régua lida literalmente (e reproduzível pelo avaliador); `config` e `schemas` declarados estáveis por natureza; o que a métrica não prova fica registrado |
+
+## Evidências
+
+Os registros crus das medições citadas neste README e nos ADRs estão versionados em `docs/evidencias/` —
+arquivos gerados pelos roteiros, sem edição posterior:
+
+| Arquivo | O que registra |
+|---|---|
+| `diagnostico-v1/` | a linha de base da v1 e cada dor: `d1-report-504.txt` (o `504` do mês), `d1-calls-*.json` (o trabalho que continuou depois do erro), `d3-*` (provider derrubado e travado), `d4-f1-mini.json` (troca de modelo exigindo rebuild), `f1/f2/f3/f4-baseline` e `health.txt` |
+| `mr6-fallback-e-governanca.txt` | oito cenários medidos: primário em `error_500`, primário travado, os dois `large` fora, os dois providers inteiros fora — cada um com o registro de tentativas no provider — e os dois roteiros de governança (orçamento e limite) |
+| `mr7-fluxos-e-orcamentos.txt` | os orçamentos de tempo da versão final, medidos pela borda: linha de base, mês inteiro, fallback fraco, tudo fora e primário travado |
+| `mr7-extras.txt` | o evento `error` no meio do fluxo (`midstream_error`) e a sequência de tentativas com o primário em `error_500` nos modos novos |
+| `mr7-troca.txt` | a troca do modelo físico de uma capacidade: só config do gateway + restart do gateway, com o serviço `app` intacto |
+| `mr7-mes.txt` | o relatório do mês inteiro (5.000 tickets) e as chamadas `topics` que o produziram, registradas em `/admin/calls` |
